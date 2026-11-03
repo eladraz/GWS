@@ -1,0 +1,131 @@
+/*
+ *   U    U  N    N  IIIII X     X
+ *   U    U  NN   N    I    X   X
+ *   U    U  N N  N    I     X X
+ *   U    U  N  N N    I      X
+ *   U    U  N   NN    I     X X
+ *    UUUU   N    N  IIIII  X   X     XLib terminals
+ *
+ * (C) Elad Raz
+ * T.B.A.
+ */
+
+
+
+#ifndef __TBA_STL_GWS_PIXMAP_H_UNIXOS
+#define __TBA_STL_GWS_PIXMAP_H_UNIXOS
+
+/*
+ * h_pixamp.h
+ *
+ * OS implementation of the PIXMAP
+ */
+
+
+
+/* Include files */
+#include <X11/Xlib.h>
+#include <X11/Xutil.h>
+#include <xStl/types.h>
+#include <xStl/string.h>
+#include <xStl/GWS/image.h>
+
+
+/*
+ * Declare the pixmap class
+ *
+ */
+typedef Pixmap PIXMAP;
+
+
+/*
+ * void pixmapos_init(const cImage &image, PIXMAP &id)
+ *
+ * Generate the PIXMAP value which will be the "image"
+ *
+ * For now the pixmap with diffrent detph copyied using
+ * extracting the color into "STD" colormap WITHOUT
+ * any dithering. I am working over the dethering.
+ */
+void pixmapos_init(cImage &image, PIXMAP &id, cDisplay & display)
+{
+    XGCValues values;
+    Drawable root       = RootWindow(display.get_handle()->display, display.get_handle()->screen_num);
+    unsigned int Ddepth = DefaultDepth(display.get_handle()->display, display.get_handle()->screen_num);
+	GC hGC = XCreateGC(display.get_handle()->display,
+                       root,
+                       0,
+                       &values);
+
+    /* Create compatible pixmap */
+    id = XCreatePixmap(display.get_handle()->display, root, image.imageWidth, image.imageHeight, Ddepth);
+
+
+    /* Translate the image */
+    /* Yeh! I know it ugly, but I don't care. It's work!!   */
+    char *data = new char[image.imageWidth * image.imageHeight * 5];
+    XImage *timage = XCreateImage(display.get_handle()->display,
+                                  DefaultVisual(display.get_handle()->display, display.get_handle()->screen_num),
+                                  Ddepth, ZPixmap, 0, data, image.imageWidth, image.imageHeight, 32, image.imageWidth*4);    
+
+    unsigned int nline = 0;
+    if (image.imageDirection)
+        nline = (image.imageHeight - 1)*image.imageBytePerLine;
+
+    /* Prepare the image */
+    for (unsigned int y = 0; y < image.imageHeight; y++)
+    {
+        for (unsigned int x = 0; x < image.imageWidth; x++)
+        {
+        	XColor       color;
+            BYTE         r,g,b,c;
+            unsigned int temp;
+
+            /* Get the pixel value */
+            switch (image.imageDepth)
+            {
+                case 8:
+                    c = image.imageBits[nline + x];
+                    r = image.imagePalette[c].rgbRed;
+                    g = image.imagePalette[c].rgbGreen;
+                    b = image.imagePalette[c].rgbBlue;
+                    break;
+                    
+                case 24:
+                    temp = x*3;
+                    r = image.imageBits[nline + temp + 0];
+                    g = image.imageBits[nline + temp + 1];
+                    b = image.imageBits[nline + temp + 2];
+                    break;
+            }
+
+            /* Put the right color */
+
+            /*
+            timage->red_mask;
+            timage->green_mask;
+            timage->blue_mask;
+            */
+
+            if (timage->bitmap_bit_order == LSBFirst)
+                XPutPixel(timage, x,y, b + (g << 8) + (r << 16));
+            else
+                XPutPixel(timage, x,y, r + (g << 8) + (b << 16));
+        }
+        if (image.imageDirection)
+            nline-= image.imageBytePerLine;
+        else
+            nline+= image.imageBytePerLine;
+    }
+    
+
+    /* Transper the image to the server */
+    XPutImage(display.get_handle()->display, id, hGC, timage, 0,0, 0,0, image.imageWidth, image.imageHeight);
+    XDestroyImage(timage);
+
+    XFreeGC(display.get_handle()->display, hGC);
+}
+
+
+#endif
+

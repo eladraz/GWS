@@ -1,0 +1,127 @@
+cmake_minimum_required (VERSION 3.16...3.31)
+project (gws_tests)
+set (gws_tests_VERSION_MAJOR 1)
+set (gws_tests_VERSION_MINOR 0)
+
+# The unit tests are a separate CMake project, like the xStl tests and the GWS
+# examples. Build the GWS library first (the root CMakeLists.txt), then run this
+# project. The sample files are read from ../Examples, so the test binary runs
+# with this directory as its working directory (ctest does that).
+
+set(CMAKE_CXX_STANDARD 11)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/out/bin)
+
+if(CMAKE_CONFIGURATION_TYPES)
+	# Nothing to do
+elseif(NOT CMAKE_BUILD_TYPE)
+	message(WARNING "cmake was executed without specifying a build type, run cmake -DCMAKE_BUILD_TYPE=Release for release build")
+	set(CMAKE_BUILD_TYPE Debug)
+endif()
+
+if(MSVC)
+	set(GWS_WARN_FLAGS "/W3")
+	set(GWS_DEBUG_FLAGS "")
+else()
+	set(GWS_WARN_FLAGS "-Wall -Wno-write-strings")
+	set(GWS_DEBUG_FLAGS "")
+	if(CMAKE_BUILD_TYPE MATCHES Debug)
+		set(GWS_DEBUG_FLAGS "-ggdb -DDEBUG")
+	endif()
+	if(CMAKE_BUILD_TYPE MATCHES RelWithDebInfo)
+		set(GWS_DEBUG_FLAGS "-g")
+	endif()
+endif()
+
+set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} ${GWS_WARN_FLAGS} ${GWS_DEBUG_FLAGS}")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${GWS_WARN_FLAGS} ${GWS_DEBUG_FLAGS}")
+
+# GWS_PATH: -DGWS_PATH=..., else the GWS_PATH environment variable, else the GWS root (..).
+if(NOT GWS_PATH)
+	if(NOT "$ENV{GWS_PATH}" STREQUAL "")
+		set(GWS_PATH "$ENV{GWS_PATH}")
+	else()
+		set(GWS_PATH "${CMAKE_SOURCE_DIR}/..")
+	endif()
+endif()
+get_filename_component(GWS_PATH "${GWS_PATH}" ABSOLUTE)
+
+# XSTL_PATH: -DXSTL_PATH=..., else the XSTL_PATH environment variable, else ../xStl next to GWS.
+if(NOT XSTL_PATH)
+	if(NOT "$ENV{XSTL_PATH}" STREQUAL "")
+		set(XSTL_PATH "$ENV{XSTL_PATH}")
+	else()
+		set(XSTL_PATH "${GWS_PATH}/../xStl")
+	endif()
+endif()
+get_filename_component(XSTL_PATH "${XSTL_PATH}" ABSOLUTE)
+
+# VISION_PATH: -DVISION_PATH=..., else the VISION_PATH environment variable, else ../Vision next to GWS.
+if(NOT VISION_PATH)
+	if(NOT "$ENV{VISION_PATH}" STREQUAL "")
+		set(VISION_PATH "$ENV{VISION_PATH}")
+	else()
+		set(VISION_PATH "${GWS_PATH}/../Vision")
+	endif()
+endif()
+get_filename_component(VISION_PATH "${VISION_PATH}" ABSOLUTE)
+
+# Platform libraries, same as the GWS root project and the examples.
+if(APPLE)
+	set(GWS_PLATFORM_LIBS "-framework Cocoa" "-framework CoreText" "-framework CoreGraphics")
+elseif(WIN32)
+	set(GWS_PLATFORM_LIBS user32 gdi32 comctl32)
+else()
+	set(GWS_PLATFORM_LIBS "")
+endif()
+
+add_definitions(-DXSTL_UNICODE)
+add_definitions(-D_UNICODE)
+if(UNIX)
+	add_definitions(-DLINUX)
+endif()
+if(WIN32)
+	add_definitions(-DWIN32)
+	add_definitions(-DUNICODE)
+endif()
+
+include_directories(${GWS_PATH}/Include)
+include_directories(${VISION_PATH}/Include)
+include_directories(${XSTL_PATH}/Include)
+
+find_package(Threads)
+
+find_library(GWS_LIB GWScm_static PATHS "${GWS_PATH}/out/lib" NO_DEFAULT_PATH)
+if(NOT GWS_LIB)
+	message(FATAL_ERROR "GWScm_static not found in ${GWS_PATH}/out/lib. Build GWS first "
+		"(cmake -S ${GWS_PATH} -B ${GWS_PATH}/build && cmake --build ${GWS_PATH}/build), or pass -DGWS_PATH=<GWS root>.")
+endif()
+
+find_library(VISION_LIB Visioncm_static PATHS "${VISION_PATH}/out/lib" NO_DEFAULT_PATH)
+if(NOT VISION_LIB)
+	message(FATAL_ERROR "Visioncm_static not found in ${VISION_PATH}/out/lib. Build Vision first "
+		"(cmake -S ${VISION_PATH} -B ${VISION_PATH}/build && cmake --build ${VISION_PATH}/build), "
+		"or pass -DVISION_PATH=<Vision root>.")
+endif()
+
+find_library(XSTL_LIB xStlcm_static PATHS "${XSTL_PATH}/out/lib" NO_DEFAULT_PATH)
+if(NOT XSTL_LIB)
+	message(FATAL_ERROR "xStlcm_static not found in ${XSTL_PATH}/out/lib. Build xStl first, or pass -DXSTL_PATH=<xStl root>.")
+endif()
+
+enable_testing()
+
+add_executable(gws_tests
+	tests.cpp
+	test_color.cpp
+	test_font.cpp
+	test_point.cpp
+	test_rect.cpp)
+target_link_libraries(gws_tests ${GWS_LIB} ${VISION_LIB} ${XSTL_LIB} ${CMAKE_THREAD_LIBS_INIT} ${GWS_PLATFORM_LIBS})
+
+# The tests read ../Examples/... relative to this directory.
+add_test(NAME gws_tests
+	COMMAND gws_tests
+	WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+set_tests_properties(gws_tests PROPERTIES TIMEOUT 300)

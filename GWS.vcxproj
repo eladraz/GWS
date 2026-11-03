@@ -1,0 +1,280 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="12.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Win32">
+      <Configuration>Debug</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{7044A97C-B073-4F9E-A740-344B9D9D43DD}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <CharacterSet>Unicode</CharacterSet>
+    <PlatformToolset>v120</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <CharacterSet>Unicode</CharacterSet>
+    <PlatformToolset>v120</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <CharacterSet>Unicode</CharacterSet>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <PlatformToolset>v120</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <CharacterSet>Unicode</CharacterSet>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <PlatformToolset>v120</PlatformToolset>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup>
+    <GWS_PATH Condition="'$(GWS_PATH)'==''">$(MSBuildThisFileDirectory)</GWS_PATH>
+    <VISION_PATH Condition="'$(VISION_PATH)'==''">$(MSBuildThisFileDirectory)..\Vision\</VISION_PATH>
+    <OutDir Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">out\libDebug\GWS\</OutDir>
+    <OutDir Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">out\libDebug64\GWS\</OutDir>
+    <OutDir Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">out\libRelease\GWS\</OutDir>
+    <OutDir Condition="'$(Configuration)|$(Platform)'=='Release|x64'">out\libRelease64\GWS\</OutDir>
+    <IntDir Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">out\objDebug\GWS\</IntDir>
+    <IntDir Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">out\objDebug64\GWS\</IntDir>
+    <IntDir Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">out\objRelease\GWS\</IntDir>
+    <IntDir Condition="'$(Configuration)|$(Platform)'=='Release|x64'">out\objRelease64\GWS\</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+      <AdditionalIncludeDirectories>$(XSTL_PATH)\Include;$(VISION_PATH)\Include;$(GWS_PATH)\Include;$(GWS_PATH)\Source;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>WIN32;DEBUG;_LIB;XSTL_UNICODE;UNICODE;_UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <MinimalRebuild>true</MinimalRebuild>
+      <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>GWS/gwsPrecompiled.h</PrecompiledHeaderFile>
+      <WarningLevel>Level3</WarningLevel>
+      <DebugInformationFormat>EditAndContinue</DebugInformationFormat>
+    </ClCompile>
+    <Lib>
+      <OutputFile>$(OutDir)GWS.lib</OutputFile>
+    </Lib>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+      <AdditionalIncludeDirectories>$(XSTL_PATH)\Include;$(VISION_PATH)\Include;$(GWS_PATH)\Include;$(GWS_PATH)\Source;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>WIN32;DEBUG;_LIB;XSTL_UNICODE;UNICODE;_UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>GWS/gwsPrecompiled.h</PrecompiledHeaderFile>
+      <WarningLevel>Level3</WarningLevel>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+    <Lib>
+      <OutputFile>$(OutDir)GWS.lib</OutputFile>
+    </Lib>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <InlineFunctionExpansion>OnlyExplicitInline</InlineFunctionExpansion>
+      <OmitFramePointers>true</OmitFramePointers>
+      <AdditionalIncludeDirectories>$(XSTL_PATH)\Include;$(VISION_PATH)\Include;$(GWS_PATH)\Include;$(GWS_PATH)\Source;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_LIB;XSTL_UNICODE;UNICODE;_UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <StringPooling>true</StringPooling>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>GWS/gwsPrecompiled.h</PrecompiledHeaderFile>
+      <WarningLevel>Level3</WarningLevel>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+    <Lib>
+      <OutputFile>$(OutDir)GWS.lib</OutputFile>
+      <LinkTimeCodeGeneration>false</LinkTimeCodeGeneration>
+    </Lib>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <InlineFunctionExpansion>OnlyExplicitInline</InlineFunctionExpansion>
+      <OmitFramePointers>true</OmitFramePointers>
+      <AdditionalIncludeDirectories>$(XSTL_PATH)\Include;$(VISION_PATH)\Include;$(GWS_PATH)\Include;$(GWS_PATH)\Source;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_LIB;XSTL_UNICODE;UNICODE;_UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <StringPooling>true</StringPooling>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <PrecompiledHeader>Use</PrecompiledHeader>
+      <PrecompiledHeaderFile>GWS/gwsPrecompiled.h</PrecompiledHeaderFile>
+      <WarningLevel>Level3</WarningLevel>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+    <Lib>
+      <OutputFile>$(OutDir)GWS.lib</OutputFile>
+      <LinkTimeCodeGeneration>false</LinkTimeCodeGeneration>
+    </Lib>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\ControlsImpl\m_button.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\ControlsImpl\m_dragable.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\ControlsImpl\m_editbox.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\ControlsImpl\m_listbox.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\ControlsImpl\m_scrollbar.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\ControlsImpl\m_viewport.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\button.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\caret.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\editbox.cpp">
+      <ObjectFileName>$(IntDir)MotifStyle_editbox.obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\listbox.cpp">
+      <ObjectFileName>$(IntDir)MotifStyle_listbox.obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\mainwnd.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\pixmapControl.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\scrollbar.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\scrollbarButtons.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\skin.cpp">
+      <ObjectFileName>$(IntDir)MotifStyle_skin.obj</ObjectFileName>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\textControl.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\HashWindowFunc.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\app_win_os.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\app_win_os_msg.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\color.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\dc_os.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\display_os.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\shapedc.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\shapes.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\w_pixmap.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\wnd_os.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\application.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\dc.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\display.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\editbox.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\exception.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\font.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\gwsPrecompiled.cpp">
+      <PrecompiledHeader>Create</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\gwsdef.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\keycode.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\listbox.cpp" />
+    <!-- menu.cpp is unfinished and is not built yet. -->
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\menu.cpp">
+      <ExcludedFromBuild>true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\pixmap.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\point.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\rect.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\skin.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\view.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\wnd.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\ControlsImpl\m_button.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\ControlsImpl\m_dragable.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\ControlsImpl\m_editbox.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\ControlsImpl\m_listbox.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\ControlsImpl\m_scrollbar.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\ControlsImpl\m_viewport.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\button.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\caret.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\editbox.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\listbox.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\mainwnd.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\pixmapControl.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\scrollbar.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\scrollbarButtons.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\skin.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\textControl.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\WindowsOS\HashWindowFunc.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\WindowsOS\app_win_os_msg.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\WindowsOS\h_dc.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\WindowsOS\h_display.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\WindowsOS\h_pixmap.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\WindowsOS\h_wnd.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\WindowsOS\shapes.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\application.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\button.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\caret.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\color.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\commands.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\dc.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\dcOs.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\display.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\displayOs.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\dockable.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\editbox.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\exception.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\font.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\gwsPrecompiled.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\gwsdef.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\hdc.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\hdisplay.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\hpixmap.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\hwnd.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\keyboardLayout.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\keycode.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\listbox.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\mainwnd.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\menu.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\package.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\pixmap.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\pixmapControl.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\pixmapOs.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\point.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\rect.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\scrollbar.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\shape.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\shapedc.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\skin.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\textControl.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\view.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\viewport.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\wnd.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\wndOs.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(XSTL_PATH)\xStl.vcxproj">
+      <Project>{7e3f7378-91a7-47eb-8a3d-efeff99096e0}</Project>
+    </ProjectReference>
+    <ProjectReference Include="$(VISION_PATH)\Vision.vcxproj">
+      <Project>{3147329b-228b-496f-9826-e513b2f909dc}</Project>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

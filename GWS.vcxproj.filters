@@ -1,0 +1,356 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Source Files">
+      <UniqueIdentifier>{2A3533E7-6EBD-4045-9625-0959C46A5802}</UniqueIdentifier>
+      <Extensions>cpp;c;cxx;def;odl;idl;hpj;bat;asm</Extensions>
+    </Filter>
+    <Filter Include="Source Files\GWS">
+      <UniqueIdentifier>{9004FE09-5083-4E8A-A3D7-F53999F93062}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\GWS\WindowsOS">
+      <UniqueIdentifier>{DB98D832-BBF6-4083-9B43-6B61DFEACDA6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\GWS\MotifStyle">
+      <UniqueIdentifier>{D2DDD7B1-CF50-4808-84D4-A9EF9D2E6C7B}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\GWS\ControlsImpl">
+      <UniqueIdentifier>{B5DDC88E-FAE1-4C6E-8555-BBCDBCF071D6}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files">
+      <UniqueIdentifier>{87A82375-2BE1-4996-923F-AAE7FB551A48}</UniqueIdentifier>
+      <Extensions>h;hpp;hxx;hm;inl;inc</Extensions>
+    </Filter>
+    <Filter Include="Header Files\GWS">
+      <UniqueIdentifier>{C2F21566-B696-4A7E-A074-530A1D962E35}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\GWS\WindowsOS">
+      <UniqueIdentifier>{3D24E2F5-1F2A-4D37-BC03-AAB60B2DDC6E}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\GWS\MotifStyle">
+      <UniqueIdentifier>{A621357C-7FE3-4736-B748-1A494EF74E70}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\GWS\ControlsImpl">
+      <UniqueIdentifier>{B507D99B-D09B-431D-B5AF-1ED917679549}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\ControlsImpl\m_button.cpp">
+      <Filter>Source Files\GWS\ControlsImpl</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\ControlsImpl\m_dragable.cpp">
+      <Filter>Source Files\GWS\ControlsImpl</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\ControlsImpl\m_editbox.cpp">
+      <Filter>Source Files\GWS\ControlsImpl</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\ControlsImpl\m_listbox.cpp">
+      <Filter>Source Files\GWS\ControlsImpl</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\ControlsImpl\m_scrollbar.cpp">
+      <Filter>Source Files\GWS\ControlsImpl</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\ControlsImpl\m_viewport.cpp">
+      <Filter>Source Files\GWS\ControlsImpl</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\button.cpp">
+      <Filter>Source Files\GWS\MotifStyle</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\caret.cpp">
+      <Filter>Source Files\GWS\MotifStyle</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\editbox.cpp">
+      <Filter>Source Files\GWS\MotifStyle</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\listbox.cpp">
+      <Filter>Source Files\GWS\MotifStyle</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\mainwnd.cpp">
+      <Filter>Source Files\GWS\MotifStyle</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\pixmapControl.cpp">
+      <Filter>Source Files\GWS\MotifStyle</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\scrollbar.cpp">
+      <Filter>Source Files\GWS\MotifStyle</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\scrollbarButtons.cpp">
+      <Filter>Source Files\GWS\MotifStyle</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\skin.cpp">
+      <Filter>Source Files\GWS\MotifStyle</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\textControl.cpp">
+      <Filter>Source Files\GWS\MotifStyle</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\HashWindowFunc.cpp">
+      <Filter>Source Files\GWS\WindowsOS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\app_win_os.cpp">
+      <Filter>Source Files\GWS\WindowsOS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\app_win_os_msg.cpp">
+      <Filter>Source Files\GWS\WindowsOS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\color.cpp">
+      <Filter>Source Files\GWS\WindowsOS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\dc_os.cpp">
+      <Filter>Source Files\GWS\WindowsOS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\display_os.cpp">
+      <Filter>Source Files\GWS\WindowsOS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\shapedc.cpp">
+      <Filter>Source Files\GWS\WindowsOS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\shapes.cpp">
+      <Filter>Source Files\GWS\WindowsOS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\w_pixmap.cpp">
+      <Filter>Source Files\GWS\WindowsOS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\wnd_os.cpp">
+      <Filter>Source Files\GWS\WindowsOS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\application.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\dc.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\display.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\editbox.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\exception.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\font.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\gwsPrecompiled.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\gwsdef.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\keycode.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\listbox.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\menu.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\pixmap.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\point.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\rect.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\skin.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\view.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\wnd.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\ControlsImpl\m_button.h">
+      <Filter>Header Files\GWS\ControlsImpl</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\ControlsImpl\m_dragable.h">
+      <Filter>Header Files\GWS\ControlsImpl</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\ControlsImpl\m_editbox.h">
+      <Filter>Header Files\GWS\ControlsImpl</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\ControlsImpl\m_listbox.h">
+      <Filter>Header Files\GWS\ControlsImpl</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\ControlsImpl\m_scrollbar.h">
+      <Filter>Header Files\GWS\ControlsImpl</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\ControlsImpl\m_viewport.h">
+      <Filter>Header Files\GWS\ControlsImpl</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\button.h">
+      <Filter>Header Files\GWS\MotifStyle</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\caret.h">
+      <Filter>Header Files\GWS\MotifStyle</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\editbox.h">
+      <Filter>Header Files\GWS\MotifStyle</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\listbox.h">
+      <Filter>Header Files\GWS\MotifStyle</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\mainwnd.h">
+      <Filter>Header Files\GWS\MotifStyle</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\pixmapControl.h">
+      <Filter>Header Files\GWS\MotifStyle</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\scrollbar.h">
+      <Filter>Header Files\GWS\MotifStyle</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\scrollbarButtons.h">
+      <Filter>Header Files\GWS\MotifStyle</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\skin.h">
+      <Filter>Header Files\GWS\MotifStyle</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\textControl.h">
+      <Filter>Header Files\GWS\MotifStyle</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\WindowsOS\HashWindowFunc.h">
+      <Filter>Header Files\GWS\WindowsOS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\WindowsOS\app_win_os_msg.h">
+      <Filter>Header Files\GWS\WindowsOS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\WindowsOS\h_dc.h">
+      <Filter>Header Files\GWS\WindowsOS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\WindowsOS\h_display.h">
+      <Filter>Header Files\GWS\WindowsOS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\WindowsOS\h_pixmap.h">
+      <Filter>Header Files\GWS\WindowsOS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\WindowsOS\h_wnd.h">
+      <Filter>Header Files\GWS\WindowsOS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\WindowsOS\shapes.h">
+      <Filter>Header Files\GWS\WindowsOS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\application.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\button.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\caret.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\color.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\commands.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\dc.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\dcOs.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\display.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\displayOs.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\dockable.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\editbox.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\exception.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\font.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\gwsPrecompiled.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\gwsdef.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\hdc.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\hdisplay.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\hpixmap.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\hwnd.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\keyboardLayout.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\keycode.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\listbox.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\mainwnd.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\menu.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\package.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\pixmap.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\pixmapControl.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\pixmapOs.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\point.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\rect.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\scrollbar.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\shape.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\shapedc.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\skin.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\textControl.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\view.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\viewport.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\wnd.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\wndOs.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

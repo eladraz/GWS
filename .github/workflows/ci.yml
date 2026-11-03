@@ -1,0 +1,240 @@
+name: CI
+
+# All jobs use GitHub-hosted standard runners, which are free for public
+# repositories.
+#
+# GWS, Vision and xStl are checked out side by side (GWS/, Vision/ and xStl/ under
+# the workspace). The dependency chain is xStl <- Vision <- GWS: each library is
+# built in its own tree and found by the next one through XSTL_PATH/VISION_PATH.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The repository of the Vision image library
+  VISION_REPOSITORY: eladraz/Vision
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cmake-macos:
+    name: CMake ${{ matrix.os }} ${{ matrix.build_type }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+        build_type: [Debug, Release]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: GWS
+
+      - uses: actions/checkout@v5
+        with:
+          repository: eladraz/xStl
+          path: xStl
+
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ env.VISION_REPOSITORY }}
+          path: Vision
+
+      - name: Build xStl
+        run: |
+          cmake -S xStl -B xStl/build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+          cmake --build xStl/build -j 4
+
+      - name: Build Vision
+        run: |
+          cmake -S Vision -B Vision/build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DXSTL_PATH=${{ github.workspace }}/xStl
+          cmake --build Vision/build -j 4
+
+      - name: Build GWS library
+        run: |
+          cmake -S GWS -B GWS/build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DXSTL_PATH=${{ github.workspace }}/xStl -DVISION_PATH=${{ github.workspace }}/Vision
+          cmake --build GWS/build -j 4
+
+      - name: Build tests
+        run: |
+          cmake -S GWS/tests -B GWS/tests/build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DGWS_PATH=${{ github.workspace }}/GWS -DXSTL_PATH=${{ github.workspace }}/xStl -DVISION_PATH=${{ github.workspace }}/Vision
+          cmake --build GWS/tests/build -j 4
+
+      # Pass/fail is the final 'OK!' line plus the exit code. 'Trace: CHECK FAILED'
+      # lines are expected: they come from tests which trigger assertions on purpose.
+      - name: Run tests
+        working-directory: GWS/tests
+        run: ./out/bin/gws_tests
+
+      - name: Build examples
+        run: |
+          cmake -S GWS/Examples -B GWS/Examples/build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DGWS_PATH=${{ github.workspace }}/GWS -DXSTL_PATH=${{ github.workspace }}/xStl -DVISION_PATH=${{ github.workspace }}/Vision
+          cmake --build GWS/Examples/build -j 4
+
+      # The macOS backend exits by itself after GWS_AUTO_QUIT_MS, so the GUI examples
+      # can run on the hosted runner without a display session of their own.
+      - name: Run examples
+        working-directory: GWS/Examples/build
+        run: ctest --output-on-failure
+
+      # Each example renders its windows into a PNG right before it quits by itself.
+      - name: Take screenshots
+        shell: bash
+        run: |
+          mkdir -p screenshots
+          # Each example has a directory in out/run; its executable is in the bundle
+          # out/bin/<name>.app. They run from / so the resources must be found in the
+          # bundle (cApplication::getResourcePath).
+          for dir in GWS/Examples/out/run/*/; do
+            name=$(basename "$dir")
+            exe="${{ github.workspace }}/GWS/Examples/out/bin/$name.app/Contents/MacOS/$name"
+            [ -f "$exe" ] || exe="${{ github.workspace }}/GWS/Examples/out/bin/$name"
+            [ -f "$exe" ] || continue
+            (cd / && \
+              GWS_AUTO_QUIT_MS=2500 GWS_SCREENSHOT="${{ github.workspace }}/screenshots/$name.png" "$exe")
+          done
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-${{ matrix.os }}-${{ matrix.build_type }}
+          path: screenshots/
+
+  msbuild-windows:
+    name: MSBuild windows ${{ matrix.platform }} ${{ matrix.configuration }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [Win32, x64]
+        configuration: [Debug, Release]
+    env:
+      # The Visual Studio projects locate sources and headers through these paths
+      XSTL_PATH: ${{ github.workspace }}/xStl
+      VISION_PATH: ${{ github.workspace }}/Vision
+      GWS_PATH: ${{ github.workspace }}/GWS
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: GWS
+
+      - uses: actions/checkout@v5
+        with:
+          repository: eladraz/xStl
+          path: xStl
+
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ env.VISION_REPOSITORY }}
+          path: Vision
+
+      - uses: microsoft/setup-msbuild@v2
+
+      # The projects target the VS2013 toolset (v120), which the runner does not
+      # have, so build with the installed v143 toolset instead.
+      - name: Build xStl
+        run: >
+          msbuild xStl/xStl.sln -m
+          /p:Configuration=${{ matrix.configuration }}
+          /p:Platform=${{ matrix.platform }}
+          /p:PlatformToolset=v143
+          /p:WindowsTargetPlatformVersion=10.0
+
+      - name: Build GWS
+        run: >
+          msbuild GWS/GWS.sln -m
+          /p:Configuration=${{ matrix.configuration }}
+          /p:Platform=${{ matrix.platform }}
+          /p:PlatformToolset=v143
+          /p:WindowsTargetPlatformVersion=10.0
+
+      - name: Run tests
+        shell: pwsh
+        working-directory: GWS/tests
+        run: |
+          $exe = Get-ChildItem -Recurse -Filter GWSTests.exe -Path . | Select-Object -First 1
+          if (-not $exe) { throw "GWSTests.exe not found" }
+          & $exe.FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  cmake-windows:
+    name: CMake windows ${{ matrix.arch }} ${{ matrix.build_type }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [Win32, x64]
+        build_type: [Debug, Release]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: GWS
+
+      - uses: actions/checkout@v5
+        with:
+          repository: eladraz/xStl
+          path: xStl
+
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ env.VISION_REPOSITORY }}
+          path: Vision
+
+      # Visual Studio is a multi-config generator, so the configuration is chosen at build time.
+      # It also appends the configuration name to xStl's out/lib; keep it flat instead, as
+      # GWS looks for the library in xStl/out/lib.
+      - name: Build xStl
+        run: |
+          cmake -S xStl -B xStl/build -A ${{ matrix.arch }} -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY_${{ matrix.build_type == 'Debug' && 'DEBUG' || 'RELEASE' }}=${{ github.workspace }}/xStl/out/lib
+          cmake --build xStl/build --config ${{ matrix.build_type }} -j 4
+
+      - name: Build Vision
+        run: |
+          cmake -S Vision -B Vision/build -A ${{ matrix.arch }} -DXSTL_PATH=${{ github.workspace }}/xStl
+          cmake --build Vision/build --config ${{ matrix.build_type }} -j 4
+
+      - name: Build GWS library
+        run: |
+          cmake -S GWS -B GWS/build -A ${{ matrix.arch }} -DXSTL_PATH=${{ github.workspace }}/xStl -DVISION_PATH=${{ github.workspace }}/Vision
+          cmake --build GWS/build --config ${{ matrix.build_type }} -j 4
+
+      - name: Build examples
+        run: |
+          cmake -S GWS/Examples -B GWS/Examples/build -A ${{ matrix.arch }} -DGWS_PATH=${{ github.workspace }}/GWS -DXSTL_PATH=${{ github.workspace }}/xStl -DVISION_PATH=${{ github.workspace }}/Vision
+          cmake --build GWS/Examples/build --config ${{ matrix.build_type }} -j 4
+
+  # Enable when the X11 backend lands (the root CMakeLists.txt stops with
+  # "The X11 backend is not ported yet" on Linux until then).
+  #
+  # cmake-linux:
+  #   name: CMake ubuntu-latest ${{ matrix.build_type }}
+  #   runs-on: ubuntu-latest
+  #   strategy:
+  #     fail-fast: false
+  #     matrix:
+  #       build_type: [Debug, Release]
+  #   steps:
+  #     - uses: actions/checkout@v5
+  #       with:
+  #         path: GWS
+  #     - uses: actions/checkout@v5
+  #       with:
+  #         repository: eladraz/xStl
+  #         path: xStl
+  #     - name: Build xStl
+  #       run: |
+  #         cmake -S xStl -B xStl/build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+  #         cmake --build xStl/build -j 4
+  #     - name: Build GWS and examples
+  #       run: |
+  #         cmake -S GWS -B GWS/build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DXSTL_PATH=${{ github.workspace }}/xStl
+  #         cmake --build GWS/build -j 4
+  #         cmake -S GWS/Examples -B GWS/Examples/build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DGWS_PATH=${{ github.workspace }}/GWS -DXSTL_PATH=${{ github.workspace }}/xStl
+  #         cmake --build GWS/Examples/build -j 4
