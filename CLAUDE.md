@@ -37,7 +37,16 @@ cmake -S Examples -B Examples/build && cmake --build Examples/build -j && (cd Ex
   Rebuild the library before re-running them; they link statically.
 - Output always goes to the **source** tree (`out/`), as in xStl. Two build directories of the same tree (e.g. a
   native and a MinGW cross build) overwrite each other's `out/lib`.
-- Linux: the root CMakeLists stops with "The X11 backend is not ported yet".
+- Window-system backend: `-DGWS_BACKEND=Win32|Cocoa|X11` (default: Win32 on Windows, Cocoa on macOS, X11 on Linux).
+  `GWS_BACKEND=X11` on macOS builds the X11 backend against Homebrew's libX11 (`brew install libx11`; the prefix
+  `/opt/homebrew` or `/usr/local` is added to `CMAKE_PREFIX_PATH` automatically, or pass `-DX11_ROOT=<prefix>`).
+  `GWS_BACKEND_X11` is a PUBLIC compile definition of the library (`Include/GWS/gwsdef.h` picks `GWS_X11`).
+- The root build writes `out/lib/GWSConfig.cmake` (`GWS_BACKEND`, `GWS_BACKEND_DEFINITIONS`,
+  `GWS_BACKEND_INCLUDE_DIRS`, `GWS_BACKEND_LIBS`). The examples and tests projects include it, so they follow the
+  library's backend; a `-DGWS_BACKEND` given to them is ignored. Reconfigure the GWS root after changing the backend.
+- Linux (X11): `sudo apt-get install libx11-dev` (CI also installs `xvfb xfonts-base xfonts-75dpi xfonts-100dpi`).
+  Local testing: an `Xvfb` binary, from Homebrew's `xorg-server` formula if it is installed, or XQuartz
+  (`/opt/X11/bin/Xvfb`). Run with `Xvfb :55 -screen 0 1280x1024x24 &`, then `DISPLAY=:55`.
 - Windows backend compile check from macOS: `x86_64-w64-mingw32-g++ -std=c++11 -fsyntax-only -DWIN32 -DUNICODE
   -D_UNICODE -DXSTL_UNICODE -I../xStl/Include -I../Vision/Include -IInclude -ISource <file>` (needs xStl with
   the `list.h` GCC fix).
@@ -52,6 +61,9 @@ The examples are the GUI tests: each one is a CTest test run with `GWS_AUTO_QUIT
 `GWS_SCREENSHOT=<png>` (with `GWS_AUTO_QUIT_MS`) renders all visible windows off-screen into a PNG before
 quitting; use it to check rendering:
 `GWS_AUTO_QUIT_MS=2500 GWS_SCREENSHOT=/tmp/n.png Examples/out/bin/Notepad.app/Contents/MacOS/Notepad`.
+On X11 the examples and tests need an X server: run them as `xvfb-run -a -s "-screen 0 1280x1024x24" ctest`
+(CI does this) or with a running `DISPLAY`. `GWS_SCREENSHOT` on X11 always writes a 24 bpp BMP, whatever the
+extension, so use a `.bmp` name.
 
 ## Architecture
 
@@ -66,6 +78,10 @@ quitting; use it to check rendering:
   (`hwnd.h`, `hdc.h`, ... dispatch on `XSTL_WINDOWS` / `XSTL_MACOSX` / `XSTL_LINUX`; test `XSTL_MACOSX` before
   `XSTL_LINUX`, since macOS defines both).
   - `Source/GWS/WindowsOS/`: Win32/GDI. `WinMain` is in `app_win_os.cpp`.
+  - `Source/GWS/UnixOS/`: X11 (Xlib only, no Xft/Xt/toolkit; core X fonts, so Latin-1 text). `main()` is in
+    `x11_main.cpp`. **Every X11 `.cpp` must include `GWS/UnixOS/x11Internal.h` first**, then `GWS/gwsPrecompiled.h`:
+    the Xlib headers must be parsed before xStl's `types.h`, which defines `uint` as a macro that breaks them (the
+    same reason as the macOS `macInternal.h` rule). The design notes are in that header.
   - `Source/GWS/MacOS/` (Objective-C++, ARC): every `cWnd` owns a `cMacWindow` (`H_WND`) with a flipped `GWSView`
     and a CGBitmapContext back-buffer; `invalidate()` marks it dirty and `drawRect:` dispatches `onPaint` into the
     back-buffer and blits it. `main()` is alone in `mac_main.mm`, so a program with its own `main` (the tests)
@@ -75,8 +91,8 @@ quitting; use it to check rendering:
   - `misc/` holds unbuilt leftovers from the 2003 Unix/X11 port and an old skin, kept as reference for a Linux
     backend.
 - Timers: `cWnd::setTimer(id, ms)`/`killTimer(id)` call `onTimer(id)` on the GUI thread (Win32 `SetTimer`, Cocoa
-  `NSTimer`); destroying a window stops its timers. GUI code must not run on other threads: the caret blinks with a
-  timer of its edit box (`cCaret::getBlinkTime`/`blink`).
+  `NSTimer`, X11 timers in the `x11_app.cpp` event loop); destroying a window stops its timers. GUI code must not run
+  on other threads: the caret blinks with a timer of its edit box (`cCaret::getBlinkTime`/`blink`).
 - `cWndOs::destroyWindow` contract (see `wndOs.h`): `onDestroy()` may delete the `cWnd`, so backends must not touch
   the object after dispatching it, and must accept a re-entrant call (`close()`/`~cWnd()` from `onDestroy()`).
 

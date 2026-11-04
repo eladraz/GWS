@@ -2,7 +2,7 @@ Welcome to the GWS Notepad!
 
 GWS is a small C++ GUI toolkit. Its windows, buttons, edit-boxes,
 lists and pictures are built on top of the xStl library, and they
-run on the native window system (Win32 and macOS).
+run on the native window system (Win32, macOS and X11).
 
 This text is loaded from the file notepad.txt, installed next to
 the program. Edit that file and start the example again to see the

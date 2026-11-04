@@ -74,8 +74,24 @@ get_filename_component(VISION_PATH "${VISION_PATH}" ABSOLUTE)
 set(GWS_EXAMPLES "HelloWorld;Notepad;Console;GIFviewer;JPGviewer;Dithering;VISION;GWSTest;TestViewport" CACHE STRING
 	"Examples to build: HelloWorld;Notepad;Console;GIFviewer;JPGviewer;Dithering;VISION;GWSTest;TestViewport")
 
+# The GWS library records its backend (and the X11 libraries) in out/lib/GWSConfig.cmake, written by
+# the root project at configure time. Read it, so the examples are compiled and linked for the same
+# backend as the library, whatever -DGWS_BACKEND this project was configured with.
+if(NOT EXISTS "${GWS_PATH}/out/lib/GWSConfig.cmake")
+	message(FATAL_ERROR "${GWS_PATH}/out/lib/GWSConfig.cmake not found. Build GWS first "
+		"(cmake -S ${GWS_PATH} -B ${GWS_PATH}/build && cmake --build ${GWS_PATH}/build), or pass -DGWS_PATH=<GWS root>.")
+endif()
+include("${GWS_PATH}/out/lib/GWSConfig.cmake")
+message(STATUS "GWS backend: ${GWS_BACKEND}")
+
 # Platform libraries, same as the GWS root project.
-if(APPLE)
+if(GWS_BACKEND STREQUAL "X11")
+	# Xlib is found by the GWS root project; GWS_BACKEND_LIBS and GWS_BACKEND_INCLUDE_DIRS are its paths.
+	# The X11 backend needs an X server to run: CI wraps ctest in xvfb-run (see README.md).
+	set(GWS_PLATFORM_LIBS ${GWS_BACKEND_LIBS})
+	include_directories(${GWS_BACKEND_INCLUDE_DIRS})
+	add_definitions(-DGWS_BACKEND_X11)
+elseif(APPLE)
 	set(GWS_PLATFORM_LIBS "-framework Cocoa" "-framework CoreText" "-framework CoreGraphics")
 elseif(WIN32)
 	set(GWS_PLATFORM_LIBS user32 gdi32 comctl32)
@@ -119,10 +135,10 @@ endif()
 
 enable_testing()
 
-# The macOS examples are application bundles (out/bin/<name>.app), so Finder starts them
-# without a Terminal window. On Windows they are plain executables (WIN32 marks them as GUI
-# programs, so no console is opened there either).
-if(APPLE)
+# The Cocoa examples are application bundles (out/bin/<name>.app), so Finder starts them
+# without a Terminal window. The other backends build plain executables (WIN32 marks them as
+# GUI programs on Windows, so no console is opened there either).
+if(GWS_BACKEND STREQUAL "Cocoa")
 	set(GWS_EXAMPLES_BUNDLE ON)
 else()
 	set(GWS_EXAMPLES_BUNDLE OFF)

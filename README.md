@@ -1,4 +1,6 @@
+![maintained](http://img.shields.io/badge/status-maintained-brightgreen.png)
 [![CI](https://github.com/eladraz/GWS/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/eladraz/GWS/actions/workflows/ci.yml)
+[![coverity status](https://scan.coverity.com/projects/eladraz-gws/badge.svg)](https://scan.coverity.com/projects/eladraz-gws)
 
 GWS
 ===
@@ -22,7 +24,8 @@ Platforms
 |----------|-------------------------------------------|-----------------------------------------|
 | Windows  | Win32 / GDI (`Source/GWS/WindowsOS`)      | Builds with MSVC and MinGW (CI)         |
 | macOS    | Cocoa / CoreGraphics / CoreText (`Source/GWS/MacOS`) | Builds, examples run in CI       |
-| Linux    | X11                                       | Not ported yet                          |
+| Linux    | X11 / Xlib (`Source/GWS/UnixOS`)          | Examples run under Xvfb; CI jobs for x86_64/arm64, gcc/clang |
+| macOS    | X11 (optional, `-DGWS_BACKEND=X11`)       | For testing, against Homebrew's libX11 |
 
 Setting Up Environment
 ======================
@@ -37,8 +40,8 @@ variable) to them.
 
 How to Build
 ============
-CMake (macOS, Windows)
-----------------------
+CMake (macOS, Windows, Linux)
+-----------------------------
 Each library writes its output into its own `out/lib` directory, so build them in dependency order.
 
 ```
@@ -60,6 +63,26 @@ cd GWS/Examples/build && ctest --output-on-failure
 
 `./build.sh` builds the GWS library and the examples in one go (xStl and Vision must already be built).
 
+### Linux (X11)
+
+Install the X11 development files and, to run the GUI examples and tests without a display, Xvfb with the core
+bitmap fonts:
+
+```
+sudo apt-get update && sudo apt-get install -y build-essential cmake libx11-dev xvfb xfonts-base xfonts-75dpi xfonts-100dpi
+```
+
+Then build exactly as above (xStl, Vision, GWS, then the tests and examples). CMake selects the X11 backend
+on Linux by default.
+
+### Backend selection
+
+`GWS_BACKEND` chooses the window-system backend: `Win32` (Windows default), `Cocoa` (macOS default) or `X11`
+(Linux default). The GWS build writes the chosen backend into `out/lib/GWSConfig.cmake`, and the Examples and
+tests projects read it, so they always match the library. On macOS, `-DGWS_BACKEND=X11` builds the X11 backend
+against Homebrew's libX11 (`brew install libx11`) for testing; the Xlib prefix is found automatically, or set
+`-DX11_ROOT=<prefix>`.
+
 Visual Studio
 -------------
 Open `GWS.sln` (Visual Studio 2013 project format; with a newer Visual Studio retarget the toolset or build with
@@ -71,7 +94,7 @@ Running the examples
 Each example opens its resources (pictures, text) next to its executable, whatever the working directory is
 (`cApplication::getResourcePath`). On macOS the examples are application bundles, so they can be started from
 Finder with a double-click, without a Terminal window; CMake copies the resources into
-`Examples/out/bin/<Name>.app/Contents/Resources`. On Windows the resources are copied next to the
+`Examples/out/bin/<Name>.app/Contents/Resources`. With the other backends the resources are copied next to the
 binaries in `Examples/out/bin`. They are also copied into `Examples/out/run/<Name>`, the working directory of the
 CTest tests.
 
@@ -79,7 +102,17 @@ CTest tests.
 open Examples/out/bin/GWSTest.app                        # macOS (Cocoa)
 Examples/out/bin/GWSTest.app/Contents/MacOS/GWSTest      # the same, from a terminal
 Examples\out\bin\GWSTest.exe                            # Windows
+Examples/out/bin/GWSTest                                 # Linux, or the X11 backend on macOS
 ```
+
+On Linux the examples need an X server. Run them under Xvfb, or wrap the whole CTest run (CI does this):
+
+```
+xvfb-run -a -s "-screen 0 1280x1024x24" ctest --output-on-failure      # from Examples/build
+xvfb-run -a ./out/bin/gws_tests                                       # from tests/
+```
+
+Without `xvfb-run`, set `DISPLAY` to a running X server.
 
 | Example      | Shows                                                                  |
 |--------------|------------------------------------------------------------------------|
@@ -93,11 +126,18 @@ Examples\out\bin\GWSTest.exe                            # Windows
 | Dithering    | Floyd-Steinberg dithering                                              |
 | VISION       | Vision layers: gradient-mask merge, with and without a Gaussian blur   |
 
-On macOS two environment variables help automation (CI uses both):
+Two environment variables help automation (CI uses both, on macOS and Linux):
 
 * `GWS_AUTO_QUIT_MS=<ms>`: the application quits by itself after that many milliseconds.
-* `GWS_SCREENSHOT=<file.png>`: together with `GWS_AUTO_QUIT_MS`, renders every visible window into a PNG right
-  before quitting. The windows are drawn off-screen, so no screen-recording permission is needed.
+* `GWS_SCREENSHOT=<file>`: together with `GWS_AUTO_QUIT_MS`, saves every visible window right before quitting.
+  On macOS the windows are drawn off-screen into a PNG, so no screen-recording permission is needed. On X11 the
+  file is a BMP (24 bpp) whatever its extension is: the windows are read with `XGetImage` and stacked vertically.
+
+### X11 fonts
+
+The X11 backend draws text with core X fonts (`XLoadQueryFont`), not Xft or fontconfig, so only the glyphs of the
+installed core fonts are available: in practice Latin-1 text. The `xfonts-*` packages above provide the standard
+bitmap font sets that CI uses.
 
 Writing an application
 ======================

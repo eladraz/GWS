@@ -37,6 +37,10 @@ jobs:
         with:
           path: GWS
 
+      # Turn compiler and linker errors into annotations (.github/problem-matchers)
+      - name: Register problem matchers
+        run: echo "::add-matcher::GWS/.github/problem-matchers/compilers.json"
+
       - uses: actions/checkout@v5
         with:
           repository: eladraz/xStl
@@ -125,6 +129,10 @@ jobs:
         with:
           path: GWS
 
+      # Turn compiler and linker errors into annotations (.github/problem-matchers)
+      - name: Register problem matchers
+        run: echo "::add-matcher::GWS/.github/problem-matchers/compilers.json"
+
       - uses: actions/checkout@v5
         with:
           repository: eladraz/xStl
@@ -177,6 +185,10 @@ jobs:
         with:
           path: GWS
 
+      # Turn compiler and linker errors into annotations (.github/problem-matchers)
+      - name: Register problem matchers
+        run: echo "::add-matcher::GWS/.github/problem-matchers/compilers.json"
+
       - uses: actions/checkout@v5
         with:
           repository: eladraz/xStl
@@ -190,10 +202,15 @@ jobs:
       # Visual Studio is a multi-config generator, so the configuration is chosen at build time.
       # It also appends the configuration name to xStl's out/lib; keep it flat instead, as
       # GWS looks for the library in xStl/out/lib.
+      # xStl's CMake defines XSTL_UNICODE but not UNICODE on Windows, so its Win32 calls would
+      # resolve to the ANSI API; define UNICODE as xStl.vcxproj does. It also passes GCC-only
+      # flags (-Wall -fPIC -Wno-write-strings, -ggdb) that cl rejects, so drop them first. Only the
+      # static library is needed (the xStlcm DLL would also need ws2_32).
       - name: Build xStl
         run: |
-          cmake -S xStl -B xStl/build -A ${{ matrix.arch }} -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY_${{ matrix.build_type == 'Debug' && 'DEBUG' || 'RELEASE' }}=${{ github.workspace }}/xStl/out/lib
-          cmake --build xStl/build --config ${{ matrix.build_type }} -j 4
+          (Get-Content xStl/CMakeLists.txt) -replace ' -Wall -fPIC  -Wno-write-strings', '' -replace ' -ggdb -DDEBUG', ' -DDEBUG' | Set-Content xStl/CMakeLists.txt
+          cmake -S xStl -B xStl/build -A ${{ matrix.arch }} "-DCMAKE_CXX_FLAGS=/DWIN32 /D_WINDOWS /EHsc /DUNICODE /D_UNICODE" "-DCMAKE_C_FLAGS=/DWIN32 /D_WINDOWS /DUNICODE /D_UNICODE" -DCMAKE_ARCHIVE_OUTPUT_DIRECTORY_${{ matrix.build_type == 'Debug' && 'DEBUG' || 'RELEASE' }}=${{ github.workspace }}/xStl/out/lib
+          cmake --build xStl/build --config ${{ matrix.build_type }} --target xStlcm_static -j 4
 
       - name: Build Vision
         run: |
@@ -210,31 +227,231 @@ jobs:
           cmake -S GWS/Examples -B GWS/Examples/build -A ${{ matrix.arch }} -DGWS_PATH=${{ github.workspace }}/GWS -DXSTL_PATH=${{ github.workspace }}/xStl -DVISION_PATH=${{ github.workspace }}/Vision
           cmake --build GWS/Examples/build --config ${{ matrix.build_type }} -j 4
 
-  # Enable when the X11 backend lands (the root CMakeLists.txt stops with
-  # "The X11 backend is not ported yet" on Linux until then).
-  #
-  # cmake-linux:
-  #   name: CMake ubuntu-latest ${{ matrix.build_type }}
-  #   runs-on: ubuntu-latest
-  #   strategy:
-  #     fail-fast: false
-  #     matrix:
-  #       build_type: [Debug, Release]
-  #   steps:
-  #     - uses: actions/checkout@v5
-  #       with:
-  #         path: GWS
-  #     - uses: actions/checkout@v5
-  #       with:
-  #         repository: eladraz/xStl
-  #         path: xStl
-  #     - name: Build xStl
-  #       run: |
-  #         cmake -S xStl -B xStl/build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
-  #         cmake --build xStl/build -j 4
-  #     - name: Build GWS and examples
-  #       run: |
-  #         cmake -S GWS -B GWS/build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DXSTL_PATH=${{ github.workspace }}/xStl
-  #         cmake --build GWS/build -j 4
-  #         cmake -S GWS/Examples -B GWS/Examples/build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DGWS_PATH=${{ github.workspace }}/GWS -DXSTL_PATH=${{ github.workspace }}/xStl
-  #         cmake --build GWS/Examples/build -j 4
+  cmake-linux:
+    name: CMake ${{ matrix.os }} ${{ matrix.compiler }} ${{ matrix.build_type }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+        build_type: [Debug, Release]
+        compiler: [gcc]
+        include:
+          - os: ubuntu-latest
+            build_type: Debug
+            compiler: clang
+          - os: ubuntu-latest
+            build_type: Release
+            compiler: clang
+    env:
+      CC: ${{ matrix.compiler == 'clang' && 'clang' || 'gcc' }}
+      CXX: ${{ matrix.compiler == 'clang' && 'clang++' || 'g++' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: GWS
+
+      # Turn compiler and linker errors into annotations (.github/problem-matchers)
+      - name: Register problem matchers
+        run: echo "::add-matcher::GWS/.github/problem-matchers/compilers.json"
+
+      - uses: actions/checkout@v5
+        with:
+          repository: eladraz/xStl
+          path: xStl
+
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ env.VISION_REPOSITORY }}
+          path: Vision
+
+      - name: Install X11 development files and Xvfb
+        run: |
+          sudo apt-get update && sudo apt-get install -y libx11-dev xvfb xfonts-base xfonts-75dpi xfonts-100dpi
+
+      - name: Install clang
+        if: matrix.compiler == 'clang'
+        run: sudo apt-get install -y clang
+
+      - name: Build xStl
+        run: |
+          cmake -S xStl -B xStl/build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+          cmake --build xStl/build -j 4
+
+      - name: Build Vision
+        run: |
+          cmake -S Vision -B Vision/build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DXSTL_PATH=${{ github.workspace }}/xStl
+          cmake --build Vision/build -j 4
+
+      - name: Build GWS library
+        run: |
+          cmake -S GWS -B GWS/build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DXSTL_PATH=${{ github.workspace }}/xStl -DVISION_PATH=${{ github.workspace }}/Vision
+          cmake --build GWS/build -j 4
+
+      - name: Build tests
+        run: |
+          cmake -S GWS/tests -B GWS/tests/build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DGWS_PATH=${{ github.workspace }}/GWS -DXSTL_PATH=${{ github.workspace }}/xStl -DVISION_PATH=${{ github.workspace }}/Vision
+          cmake --build GWS/tests/build -j 4
+
+      # The X11 backend needs an X server, so the tests run on Xvfb (xvfb-run sets DISPLAY).
+      - name: Run tests
+        working-directory: GWS/tests
+        run: xvfb-run -a -s "-screen 0 1280x1024x24" ./out/bin/gws_tests
+
+      - name: Build examples
+        run: |
+          cmake -S GWS/Examples -B GWS/Examples/build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DGWS_PATH=${{ github.workspace }}/GWS -DXSTL_PATH=${{ github.workspace }}/xStl -DVISION_PATH=${{ github.workspace }}/Vision
+          cmake --build GWS/Examples/build -j 4
+
+      # The examples exit by themselves after GWS_AUTO_QUIT_MS (set per test by CMake).
+      - name: Run examples
+        working-directory: GWS/Examples/build
+        run: xvfb-run -a -s "-screen 0 1280x1024x24" ctest --output-on-failure
+
+      # On X11 the screenshots are BMP files whatever the extension says.
+      - name: Take screenshots
+        shell: bash
+        run: |
+          mkdir -p screenshots
+          xvfb-run -a -s "-screen 0 1280x1024x24" bash -c '
+            # Each example has a directory in out/run. They run from / so the resources
+            # must be found next to the executable (cApplication::getResourcePath).
+            for dir in "$GITHUB_WORKSPACE"/GWS/Examples/out/run/*/; do
+              name=$(basename "$dir")
+              exe="$GITHUB_WORKSPACE/GWS/Examples/out/bin/$name"
+              [ -f "$exe" ] || continue
+              (cd / && \
+                GWS_AUTO_QUIT_MS=2500 GWS_SCREENSHOT="$GITHUB_WORKSPACE/screenshots/$name.bmp" "$exe")
+            done
+          '
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-linux-${{ matrix.os }}-${{ matrix.compiler }}-${{ matrix.build_type }}
+          path: screenshots/
+
+  # The X11 backend also builds on macOS, against Homebrew's libX11 (no X server is started, so
+  # the examples are built but not run). Proves the X11 code on a second toolchain.
+  cmake-macos-x11:
+    name: CMake macos-latest X11 ${{ matrix.build_type }}
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        build_type: [Debug, Release]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: GWS
+
+      # Turn compiler and linker errors into annotations (.github/problem-matchers)
+      - name: Register problem matchers
+        run: echo "::add-matcher::GWS/.github/problem-matchers/compilers.json"
+
+      - uses: actions/checkout@v5
+        with:
+          repository: eladraz/xStl
+          path: xStl
+
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ env.VISION_REPOSITORY }}
+          path: Vision
+
+      - name: Install libX11
+        run: brew install libx11
+
+      - name: Build xStl
+        run: |
+          cmake -S xStl -B xStl/build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+          cmake --build xStl/build -j 4
+
+      - name: Build Vision
+        run: |
+          cmake -S Vision -B Vision/build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DXSTL_PATH=${{ github.workspace }}/xStl
+          cmake --build Vision/build -j 4
+
+      - name: Build GWS library (X11 backend)
+        run: |
+          cmake -S GWS -B GWS/build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DGWS_BACKEND=X11 -DXSTL_PATH=${{ github.workspace }}/xStl -DVISION_PATH=${{ github.workspace }}/Vision
+          cmake --build GWS/build -j 4
+
+      - name: Build examples (X11 backend)
+        run: |
+          cmake -S GWS/Examples -B GWS/Examples/build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DGWS_PATH=${{ github.workspace }}/GWS -DXSTL_PATH=${{ github.workspace }}/xStl -DVISION_PATH=${{ github.workspace }}/Vision
+          cmake --build GWS/Examples/build -j 4
+
+  coverity:
+    name: Coverity Scan
+    # Coverity Scan is free for open-source projects. It runs on pushes to master
+    # only, and only when the COVERITY_SCAN_TOKEN repository secret is set.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && github.repository == 'eladraz/GWS'
+    runs-on: ubuntu-latest
+    env:
+      COVERITY_SCAN_TOKEN: ${{ secrets.COVERITY_SCAN_TOKEN }}
+      COVERITY_PROJECT: eladraz/GWS
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: GWS
+
+      - uses: actions/checkout@v5
+        with:
+          repository: eladraz/xStl
+          path: xStl
+
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ env.VISION_REPOSITORY }}
+          path: Vision
+
+      - name: Check token
+        id: token
+        run: |
+          if [ -z "$COVERITY_SCAN_TOKEN" ]; then
+            echo "COVERITY_SCAN_TOKEN is not set; skipping Coverity Scan"
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install X11 development files
+        if: steps.token.outputs.present == 'true'
+        run: sudo apt-get update && sudo apt-get install -y libx11-dev
+
+      # xStl and Vision are dependencies, so they are built outside cov-build and not analyzed
+      - name: Build xStl and Vision
+        if: steps.token.outputs.present == 'true'
+        run: |
+          cmake -S xStl -B xStl/build -DCMAKE_BUILD_TYPE=Debug
+          cmake --build xStl/build -j 4
+          cmake -S Vision -B Vision/build -DCMAKE_BUILD_TYPE=Debug -DXSTL_PATH=${{ github.workspace }}/xStl
+          cmake --build Vision/build -j 4
+
+      - name: Download Coverity build tool
+        if: steps.token.outputs.present == 'true'
+        run: |
+          curl -fsSL -o cov-analysis.tgz \
+            --form project="$COVERITY_PROJECT" --form token="$COVERITY_SCAN_TOKEN" \
+            https://scan.coverity.com/download/cxx/linux64
+          mkdir cov-analysis
+          tar xzf cov-analysis.tgz --strip-components=1 -C cov-analysis
+
+      - name: Build with cov-build
+        if: steps.token.outputs.present == 'true'
+        run: |
+          cmake -S GWS -B GWS/build -DCMAKE_BUILD_TYPE=Debug -DXSTL_PATH=${{ github.workspace }}/xStl -DVISION_PATH=${{ github.workspace }}/Vision
+          ./cov-analysis/bin/cov-build --dir cov-int cmake --build GWS/build -j 4
+
+      - name: Submit to Coverity Scan
+        if: steps.token.outputs.present == 'true'
+        run: |
+          tar czf GWS.tgz cov-int
+          curl -fsS \
+            --form token="$COVERITY_SCAN_TOKEN" \
+            --form email=e@eladraz.com \
+            --form file=@GWS.tgz \
+            --form version="${GITHUB_SHA}" \
+            --form description="GWS builds from GitHub Actions" \
+            "https://scan.coverity.com/builds?project=$(printf %s "$COVERITY_PROJECT" | sed 's|/|%2F|')"

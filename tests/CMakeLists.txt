@@ -67,8 +67,24 @@ if(NOT VISION_PATH)
 endif()
 get_filename_component(VISION_PATH "${VISION_PATH}" ABSOLUTE)
 
+# The GWS library records its backend (and the X11 libraries) in out/lib/GWSConfig.cmake, written by
+# the root project at configure time. Read it, so the examples are compiled and linked for the same
+# backend as the library, whatever -DGWS_BACKEND this project was configured with.
+if(NOT EXISTS "${GWS_PATH}/out/lib/GWSConfig.cmake")
+	message(FATAL_ERROR "${GWS_PATH}/out/lib/GWSConfig.cmake not found. Build GWS first "
+		"(cmake -S ${GWS_PATH} -B ${GWS_PATH}/build && cmake --build ${GWS_PATH}/build), or pass -DGWS_PATH=<GWS root>.")
+endif()
+include("${GWS_PATH}/out/lib/GWSConfig.cmake")
+message(STATUS "GWS backend: ${GWS_BACKEND}")
+
 # Platform libraries, same as the GWS root project and the examples.
-if(APPLE)
+if(GWS_BACKEND STREQUAL "X11")
+	# Xlib is found by the GWS root project; GWS_BACKEND_LIBS and GWS_BACKEND_INCLUDE_DIRS are its paths.
+	# The X11 backend needs an X server to run: CI wraps the test in xvfb-run (see README.md).
+	set(GWS_PLATFORM_LIBS ${GWS_BACKEND_LIBS})
+	include_directories(${GWS_BACKEND_INCLUDE_DIRS})
+	add_definitions(-DGWS_BACKEND_X11)
+elseif(APPLE)
 	set(GWS_PLATFORM_LIBS "-framework Cocoa" "-framework CoreText" "-framework CoreGraphics")
 elseif(WIN32)
 	set(GWS_PLATFORM_LIBS user32 gdi32 comctl32)
