@@ -169,6 +169,10 @@
     <ClCompile Include="test_point.cpp" />
     <ClCompile Include="test_rect.cpp" />
     <ClCompile Include="test_libraryApi.cpp" />
+    <ClCompile Include="test_imageSurface.cpp">
+      <!-- X11 only: the runtime tests drive an X server (see tests/CMakeLists.txt) -->
+      <ExcludedFromBuild>true</ExcludedFromBuild>
+    </ClCompile>
     <ClCompile Include="test_library.cpp">
       <!-- X11 only: the runtime tests drive an X server (see tests/CMakeLists.txt) -->
       <ExcludedFromBuild>true</ExcludedFromBuild>

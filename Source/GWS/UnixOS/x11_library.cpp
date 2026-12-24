@@ -718,6 +718,64 @@ int cGwsLibraryOs::getWakeupFd()
 }
 
 /////////////////////////////////////////////////////////////////////////////
+// Captions: UTF-8 in _NET_WM_NAME, Latin-1 in WM_NAME
+
+/* Append the UTF-8 encoding of a code point */
+static void x11AppendUtf8Code(cArray<char>& out, uint32 cp)
+{
+    if (cp < 0x80)
+    {
+        out.append((char)cp);
+    }
+    else if (cp < 0x800)
+    {
+        out.append((char)(0xC0 | (cp >> 6)));
+        out.append((char)(0x80 | (cp & 0x3F)));
+    }
+    else if (cp < 0x10000)
+    {
+        out.append((char)(0xE0 | (cp >> 12)));
+        out.append((char)(0x80 | ((cp >> 6) & 0x3F)));
+        out.append((char)(0x80 | (cp & 0x3F)));
+    }
+    else
+    {
+        out.append((char)(0xF0 | ((cp >> 18) & 0x07)));
+        out.append((char)(0x80 | ((cp >> 12) & 0x3F)));
+        out.append((char)(0x80 | ((cp >> 6) & 0x3F)));
+        out.append((char)(0x80 | (cp & 0x3F)));
+    }
+}
+
+/*
+ * Store the caption of a library surface: _NET_WM_NAME (UTF-8, UTF8_STRING) and
+ * WM_NAME (Latin-1; characters past U+00FF become '?'). Neither has a terminating NUL.
+ */
+static void x11StoreSurfaceTitle(Display* display, Window window, const cString& title)
+{
+    cArray<char> utf8;
+    cArray<char> latin1;
+    uint32 length = title.length();
+    const character* buffer = title.getBuffer();
+    for (uint32 i = 0; (i < length) && (buffer != NULL); i++)
+    {
+        uint32 cp = (sizeof(character) == 1) ? (uint32)(uint8)buffer[i] : (uint32)buffer[i];
+        // Surrogates and values past U+10FFFF are not characters
+        if ((cp > 0x10FFFF) || ((cp >= 0xD800) && (cp < 0xE000)))
+            cp = 0xFFFD;
+        x11AppendUtf8Code(utf8, cp);
+        latin1.append((cp < 0x100) ? (char)cp : '?');
+    }
+
+    Atom netName = XInternAtom(display, "_NET_WM_NAME", False);
+    Atom utf8Type = XInternAtom(display, "UTF8_STRING", False);
+    XChangeProperty(display, window, netName, utf8Type, 8, PropModeReplace,
+                    (const unsigned char*)utf8.getBuffer(), (int)utf8.getSize());
+    XChangeProperty(display, window, XA_WM_NAME, XA_STRING, 8, PropModeReplace,
+                    (const unsigned char*)latin1.getBuffer(), (int)latin1.getSize());
+}
+
+/////////////////////////////////////////////////////////////////////////////
 // cGwsLibraryOs: surfaces
 
 void cGwsLibraryOs::createSurface(GwsSurfaceId surface, const cGwsSurfaceParams& params)
@@ -770,7 +828,7 @@ void cGwsLibraryOs::createSurface(GwsSurfaceId surface, const cGwsSurfaceParams&
     if (transient != None)
         XSetTransientForHint(d.m_display, window, transient);
     if (params.title.length() > 0)
-        x11StoreName(d.m_display, window, params.title);
+        x11StoreSurfaceTitle(d.m_display, window, params.title);
 
     x11Surface entry;
     entry.m_id = surface;
@@ -823,7 +881,9 @@ void cGwsLibraryOs::setSurfaceTitle(GwsSurfaceId surface, const cString& title)
     x11Surface* entry = x11FindSurface(surface);
     if (entry == NULL)
         return;
-    x11StoreName(x11GetDisplay().m_display, entry->m_window, title);
+    cX11Display& d = x11GetDisplay();
+    x11StoreSurfaceTitle(d.m_display, entry->m_window, title);
+    XFlush(d.m_display);
 }
 
 void cGwsLibraryOs::setSurfaceRect(GwsSurfaceId surface,
@@ -905,4 +965,105 @@ void cGwsLibraryOs::queryPointer(int32& rootX, int32& rootY,
         buttons = x11ButtonBits(mask);
         modifiers = x11ModifierBits(mask);
     }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+// cGwsLibraryOs: image presentation, size limits and icon
+
+void cGwsLibraryOs::putSurfacePixels(GwsSurfaceId surface, const uint8* bits, uint32 bytesPerLine,
+                                     int32 x, int32 y, uint32 width, uint32 height)
+{
+    x11Surface* entry = x11FindSurface(surface);
+    if (entry == NULL)
+        XSTL_THROW(cGwsException, GWS_ERROR_BAD_SURFACE);
+    cX11Display& d = x11GetDisplay();
+    // The pixels are 0x00RRGGBB dwords in little endian memory: a 24 or 32 bit
+    // ZPixmap on a little endian server only
+    if (((d.m_depth != 24) && (d.m_depth != 32)) ||
+        (ImageByteOrder(d.m_display) != LSBFirst))
+    {
+        XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+    }
+
+    // XPutImage copies the request synchronously: the caller's memory is only
+    // read during this call. XCreateImage does not copy, and the image must not
+    // free the caller's pixels when it is destroyed.
+    XImage* image = XCreateImage(d.m_display, d.m_visual, (unsigned int)d.m_depth,
+                                 ZPixmap, 0, (char*)bits, width, height, 32,
+                                 (int)bytesPerLine);
+    if (image == NULL)
+        XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+    // The pixels are sent as they are: the visual must be BGRX (0x00RRGGBB dwords)
+    // and the server must store the depth in 32 bits per pixel
+    if ((image->bits_per_pixel != 32) || (image->byte_order != LSBFirst) ||
+        (image->red_mask != 0x00FF0000UL) || (image->green_mask != 0x0000FF00UL) ||
+        (image->blue_mask != 0x000000FFUL))
+    {
+        image->data = NULL;
+        XDestroyImage(image);
+        XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+    }
+    GC gc = XCreateGC(d.m_display, entry->m_window, 0, NULL);
+    XPutImage(d.m_display, entry->m_window, gc, image, 0, 0, x, y, width, height);
+    XFreeGC(d.m_display, gc);
+    image->data = NULL;
+    XDestroyImage(image);
+    XFlush(d.m_display);
+}
+
+void cGwsLibraryOs::setSurfaceSizeLimits(GwsSurfaceId surface,
+                                         uint32 minWidth, uint32 minHeight,
+                                         uint32 maxWidth, uint32 maxHeight)
+{
+    x11Surface* entry = x11FindSurface(surface);
+    if (entry == NULL)
+        return;
+    cX11Display& d = x11GetDisplay();
+
+    // Keep the position and size hints, replace only the limits
+    XSizeHints hints;
+    long supplied = 0;
+    if (!XGetWMNormalHints(d.m_display, entry->m_window, &hints, &supplied))
+        hints.flags = 0;
+    hints.flags &= ~(PMinSize | PMaxSize);
+    if ((minWidth > 0) || (minHeight > 0))
+    {
+        hints.flags |= PMinSize;
+        hints.min_width = (int)minWidth;
+        hints.min_height = (int)minHeight;
+    }
+    // A missing maximum is stored as a value no screen reaches
+    if ((maxWidth > 0) || (maxHeight > 0))
+    {
+        hints.flags |= PMaxSize;
+        hints.max_width = (maxWidth > 0) ? (int)maxWidth : 32767;
+        hints.max_height = (maxHeight > 0) ? (int)maxHeight : 32767;
+    }
+    XSetWMNormalHints(d.m_display, entry->m_window, &hints);
+    XFlush(d.m_display);
+}
+
+void cGwsLibraryOs::setSurfaceIcon(GwsSurfaceId surface, const uint32* argb,
+                                   uint32 width, uint32 height)
+{
+    x11Surface* entry = x11FindSurface(surface);
+    if (entry == NULL)
+        XSTL_THROW(cGwsException, GWS_ERROR_BAD_SURFACE);
+    cX11Display& d = x11GetDisplay();
+
+    // _NET_WM_ICON: CARDINAL data, width, height, then width*height ARGB values
+    // (each one a 32 bit item, which Xlib passes as a long)
+    uint32 count = width * height;
+    cArray<long> data;
+    data.changeSize(count + 2);
+    data[0] = (long)width;
+    data[1] = (long)height;
+    for (uint32 i = 0; i < count; i++)
+        data[i + 2] = (long)(uint32)argb[i];
+
+    Atom iconAtom = XInternAtom(d.m_display, "_NET_WM_ICON", False);
+    XChangeProperty(d.m_display, entry->m_window, iconAtom, XA_CARDINAL, 32,
+                    PropModeReplace, (const unsigned char*)data.getBuffer(),
+                    (int)(count + 2));
+    XFlush(d.m_display);
 }

@@ -118,6 +118,7 @@ list(APPEND GWS_LIB_FILES
 	Source/GWS/gwsdef.cpp
 	Source/GWS/keycode.cpp
 	Source/GWS/keysym.cpp
+	Source/GWS/imageSurface.cpp
 	Source/GWS/library.cpp
 	Source/GWS/listbox.cpp
 	Source/GWS/pixmap.cpp

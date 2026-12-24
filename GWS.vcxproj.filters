@@ -146,6 +146,9 @@
     <ClCompile Include="$(GWS_PATH)\Source\GWS\keysym.cpp">
       <Filter>Source Files\GWS</Filter>
     </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\imageSurface.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
     <ClCompile Include="$(GWS_PATH)\Source\GWS\library.cpp">
       <Filter>Source Files\GWS</Filter>
     </ClCompile>
@@ -311,6 +314,9 @@
       <Filter>Header Files\GWS</Filter>
     </ClInclude>
     <ClInclude Include="$(GWS_PATH)\Include\GWS\keysym.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\imageSurface.h">
       <Filter>Header Files\GWS</Filter>
     </ClInclude>
     <ClInclude Include="$(GWS_PATH)\Include\GWS\library.h">

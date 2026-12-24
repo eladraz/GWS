@@ -691,6 +691,34 @@ uint64 cGwsLibrary::getSurfaceNativeHandle(GwsSurfaceId surface)
     return cGwsLibraryOs::getSurfaceNativeHandle(surface);
 }
 
+void cGwsLibrary::putSurfacePixels(GwsSurfaceId surface, const uint8* bits, uint32 bytesPerLine,
+                                   int32 x, int32 y, uint32 width, uint32 height)
+{
+    requireSurface(surface);
+    if ((bits == NULL) || (width == 0) || (height == 0))
+        return;
+    if (bytesPerLine < width * 4)
+        XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+    cGwsLibraryOs::putSurfacePixels(surface, bits, bytesPerLine, x, y, width, height);
+}
+
+void cGwsLibrary::setSurfaceSizeLimits(GwsSurfaceId surface,
+                                       uint32 minWidth, uint32 minHeight,
+                                       uint32 maxWidth, uint32 maxHeight)
+{
+    requireSurface(surface);
+    cGwsLibraryOs::setSurfaceSizeLimits(surface, minWidth, minHeight, maxWidth, maxHeight);
+}
+
+void cGwsLibrary::setSurfaceIcon(GwsSurfaceId surface, const uint32* argb,
+                                 uint32 width, uint32 height)
+{
+    requireSurface(surface);
+    if ((argb == NULL) || (width == 0) || (height == 0))
+        XSTL_THROW(cGwsException, GWS_ERROR_BAD_SURFACE);
+    cGwsLibraryOs::setSurfaceIcon(surface, argb, width, height);
+}
+
 /////////////////////////////////////////////////////////////////////////////
 // cGwsLibrary: screen and pointer
 

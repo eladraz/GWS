@@ -396,6 +396,41 @@ public:
     static uint64 getSurfaceNativeHandle(GwsSurfaceId surface);
 
     ////////////////////////////////////////////////////////////////////////
+    // Image presentation and window hints
+
+    /*
+     * Copy a rectangle of 32 bpp BGRX pixels to the client area of a surface at
+     * (x, y): the image-backed surfaces (cImageSurfaceWindow) present their dirty
+     * rectangles this way. 'bits' is the first pixel of the source rectangle, 'bytesPerLine'
+     * the distance between two rows (>= 4 * width); the byte order of a pixel is
+     * B, G, R, unused (little endian 0x00RRGGBB). Only the rectangle is sent to the server
+     * (XPutImage); nothing else of the window changes. Throws GWS_ERROR_BAD_SURFACE for an
+     * unknown surface and GWS_ERROR_UNSUPPORTED when the display is not a 24 or 32 bit
+     * little endian one. Flushes the connection.
+     */
+    static void putSurfacePixels(GwsSurfaceId surface, const uint8* bits, uint32 bytesPerLine,
+                                 int32 x, int32 y, uint32 width, uint32 height);
+
+    /*
+     * Minimum and maximum client size of a surface (the WM_NORMAL_HINTS size limits).
+     * A minimum of 0 means no lower limit, a maximum of 0 means no upper limit. The
+     * window manager (if any) enforces them; the surface may still be resized by
+     * setSurfaceRect().
+     */
+    static void setSurfaceSizeLimits(GwsSurfaceId surface,
+                                     uint32 minWidth, uint32 minHeight,
+                                     uint32 maxWidth, uint32 maxHeight);
+
+    /*
+     * The icon of a surface (_NET_WM_ICON): 'argb' holds width * height pixels
+     * 0xAARRGGBB, top row first; each call replaces the previous icon. Requires
+     * width >= 1 and height >= 1. Throws GWS_ERROR_BAD_SURFACE
+     * for an unknown surface and GWS_ERROR_UNSUPPORTED on a backend without icons.
+     */
+    static void setSurfaceIcon(GwsSurfaceId surface, const uint32* argb,
+                               uint32 width, uint32 height);
+
+    ////////////////////////////////////////////////////////////////////////
     // Screen and pointer
 
     /*

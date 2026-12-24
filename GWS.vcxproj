@@ -192,6 +192,7 @@
     <ClCompile Include="$(GWS_PATH)\Source\GWS\gwsdef.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\keycode.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\keysym.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\imageSurface.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\library.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\listbox.cpp" />
     <!-- menu.cpp is unfinished and is not built yet. -->
@@ -252,6 +253,7 @@
     <ClInclude Include="$(GWS_PATH)\Include\GWS\keyboardLayout.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\keycode.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\keysym.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\imageSurface.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\library.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\libraryOs.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\listbox.h" />

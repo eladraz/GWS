@@ -71,8 +71,8 @@ endif()
 get_filename_component(VISION_PATH "${VISION_PATH}" ABSOLUTE)
 
 # Examples to build. Remove names from the list (or pass -DGWS_EXAMPLES=A;B) to skip them.
-set(GWS_EXAMPLES "HelloWorld;Notepad;Console;GIFviewer;JPGviewer;Dithering;VISION;GWSTest;TestViewport;LibraryDemo" CACHE STRING
-	"Examples to build: HelloWorld;Notepad;Console;GIFviewer;JPGviewer;Dithering;VISION;GWSTest;TestViewport;LibraryDemo")
+set(GWS_EXAMPLES "HelloWorld;Notepad;Console;GIFviewer;JPGviewer;Dithering;VISION;GWSTest;TestViewport;LibraryDemo;ImageSurfaceDemo" CACHE STRING
+	"Examples to build: HelloWorld;Notepad;Console;GIFviewer;JPGviewer;Dithering;VISION;GWSTest;TestViewport;LibraryDemo;ImageSurfaceDemo")
 
 # The GWS library records its backend (and the X11 libraries) in out/lib/GWSConfig.cmake, written by
 # the root project at configure time. Read it, so the examples are compiled and linked for the same
@@ -236,3 +236,5 @@ gws_add_example(GWSTest GWSTest/GWStest.cpp RESOURCES GWSTest/test.bmp)
 gws_add_example(TestViewport TestViewport/TestViewport.cpp TestViewport/CircleWnd.cpp)
 # Library mode: the program owns main() and the loop, see GWS/library.h
 gws_add_example(LibraryDemo LibraryDemo/LibraryDemo.cpp CONSOLE)
+# Image-backed top-level window: a Vision raster surface presented by dirty rectangles
+gws_add_example(ImageSurfaceDemo ImageSurfaceDemo/ImageSurfaceDemo.cpp CONSOLE)

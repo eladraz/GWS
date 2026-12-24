@@ -144,3 +144,18 @@ void cGwsLibraryOs::queryPointer(int32&, int32&, uint32&, uint32&)
 {
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
+
+void cGwsLibraryOs::putSurfacePixels(GwsSurfaceId, const uint8*, uint32, int32, int32, uint32, uint32)
+{
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+void cGwsLibraryOs::setSurfaceSizeLimits(GwsSurfaceId, uint32, uint32, uint32, uint32)
+{
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+void cGwsLibraryOs::setSurfaceIcon(GwsSurfaceId, const uint32*, uint32, uint32)
+{
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}

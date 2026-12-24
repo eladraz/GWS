@@ -138,6 +138,7 @@ set(GWS_TEST_SOURCES
 # The library runtime tests drive an X server through a second connection (X11 only)
 if(GWS_BACKEND STREQUAL "X11")
 	list(APPEND GWS_TEST_SOURCES test_library.cpp)
+	list(APPEND GWS_TEST_SOURCES test_imageSurface.cpp)
 endif()
 add_executable(gws_tests ${GWS_TEST_SOURCES})
 target_link_libraries(gws_tests ${GWS_LIB} ${VISION_LIB} ${XSTL_LIB} ${CMAKE_THREAD_LIBS_INIT} ${GWS_PLATFORM_LIBS})

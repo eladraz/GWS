@@ -149,6 +149,13 @@ public:
     static void raiseSurface(GwsSurfaceId surface);
     static void focusSurface(GwsSurfaceId surface);
     static uint64 getSurfaceNativeHandle(GwsSurfaceId surface);
+    static void putSurfacePixels(GwsSurfaceId surface, const uint8* bits, uint32 bytesPerLine,
+                                 int32 x, int32 y, uint32 width, uint32 height);
+    static void setSurfaceSizeLimits(GwsSurfaceId surface,
+                                     uint32 minWidth, uint32 minHeight,
+                                     uint32 maxWidth, uint32 maxHeight);
+    static void setSurfaceIcon(GwsSurfaceId surface, const uint32* argb,
+                               uint32 width, uint32 height);
 
     // Screen and pointer.
     static void getScreenSize(uint32& width, uint32& height);
