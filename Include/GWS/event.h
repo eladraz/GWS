@@ -162,7 +162,9 @@ enum GwsEventFlag
     // The event was injected by cGwsLibrary::postEvent() (not by the window system).
     GWS_EVENT_SYNTHETIC = 0x02,
     // The key is on the numeric keypad
-    GWS_EVENT_KEYPAD    = 0x04
+    GWS_EVENT_KEYPAD    = 0x04,
+    // The key has the Windows "extended" bit (right Ctrl/Alt, KP_Enter, arrows...)
+    GWS_EVENT_EXTENDED  = 0x08
 };
 
 // One wheel notch, the Win32 WHEEL_DELTA.
@@ -236,7 +238,7 @@ struct cGwsEvent
     uint32 scanCode;
 
     // KEY_DOWN / KEY_UP: the Windows virtual-key code (VK_*) of the key, or 0
-    // when it has none. Only filled from the keysym to VK table, otherwise 0.
+    // when it has none. The table of include/GWS/keysym.h (US layout).
     uint32 vk;
 
     // GwsEventFlag bits.
@@ -248,8 +250,10 @@ struct cGwsEvent
     // KEY_DOWN: the characters the key press produces, as a NUL terminated UTF-8
     // string (for example "a", "A", "\xC3\xA9", "\r" for Return, "\x08" for
     // BackSpace; empty for keys without text: arrows, F-keys, modifiers, Ctrl+key
-    // gives the control character as the X server does). It is filled through
-    // XLookupString (Latin-1 converted to UTF-8); a real input method is not used.
+    // gives the control character as the X server does). XLookupString gives the
+    // text (Latin-1 converted to UTF-8); a keysym it gives none for (Cyrillic,
+    // Greek, Hebrew, the Euro sign) takes its character from keysym.h. A real
+    // input method is not used.
     // Always empty for KEY_UP.
     uint32 textLength;
     char text[GWS_EVENT_TEXT_SIZE];

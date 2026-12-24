@@ -46,6 +46,7 @@
 #include <X11/Xutil.h>
 #include <X11/Xatom.h>
 #include <X11/keysym.h>
+#include <string.h>
 
 #include "GWS/gwsPrecompiled.h"
 #include "xStl/types.h"
@@ -95,6 +96,7 @@ public:
 #define Button6  6
 #define Button7  7
 #define Button8  8
+#define Button9  9
 
 // Zero an XEvent (the fields the test does not set)
 void zeroEvent(XEvent& event)
@@ -142,7 +144,8 @@ void injectButton(Window w, bool pressed, unsigned int button, int x, int y,
     sendEvent(e, w, pressed ? ButtonPressMask : ButtonReleaseMask);
 }
 
-void injectKey(Window w, bool pressed, KeyCode code, unsigned int state)
+void injectKey(Window w, bool pressed, KeyCode code, unsigned int state,
+               Time time = CurrentTime)
 {
     XEvent e;
     zeroEvent(e);
@@ -154,7 +157,7 @@ void injectKey(Window w, bool pressed, KeyCode code, unsigned int state)
     e.xkey.y = 2;
     e.xkey.x_root = 3;
     e.xkey.y_root = 4;
-    e.xkey.time = CurrentTime;
+    e.xkey.time = time;
     sendEvent(e, w, pressed ? KeyPressMask : KeyReleaseMask);
 }
 
@@ -236,6 +239,33 @@ void pumpAll()
     while (cGwsLibrary::pumpEvents(false) > 0)
     {
     }
+}
+
+// The top-level X window of this process with the WM_NAME 'name' (None if none)
+Window findWindowNamed(const char* name)
+{
+    Window root = XDefaultRootWindow(g_helper);
+    Window rootOut = None;
+    Window parent = None;
+    Window* children = NULL;
+    unsigned int count = 0;
+    Window result = None;
+    if (!XQueryTree(g_helper, root, &rootOut, &parent, &children, &count))
+        return None;
+    for (unsigned int i = 0; i < count; i++)
+    {
+        char* title = NULL;
+        if (XFetchName(g_helper, children[i], &title))
+        {
+            if ((title != NULL) && (strcmp(title, name) == 0))
+                result = children[i];
+            if (title != NULL)
+                XFree(title);
+        }
+    }
+    if (children != NULL)
+        XFree(children);
+    return result;
 }
 
 // Remove every queued event
@@ -322,13 +352,45 @@ void* wakeLater(void*)
 class cTestPaintWnd : public cWnd
 {
 public:
-    cTestPaintWnd() : m_paints(0) {}
+    cTestPaintWnd() : m_paints(0), m_sizes(0), m_width(0), m_height(0),
+                      m_moves(0), m_x(0), m_y(0), m_raws(0), m_rawType(0),
+                      m_rawButton(0), m_rawModifiers(0) {}
     virtual void onPaint(cDC& dc)
     {
         (void)dc;
         m_paints++;
     }
+    // Size and origin changes, and the raw event hook
+    virtual void onSize(guint width, guint height)
+    {
+        m_sizes++;
+        m_width = width;
+        m_height = height;
+    }
+    virtual void onMove(gint x, gint y)
+    {
+        m_moves++;
+        m_x = x;
+        m_y = y;
+    }
+    virtual void onRawEvent(const cGwsEvent& event)
+    {
+        m_raws++;
+        m_rawType = event.type;
+        m_rawButton = event.button;
+        m_rawModifiers = event.modifiers;
+    }
     uint32 m_paints;
+    uint32 m_sizes;
+    uint32 m_width;
+    uint32 m_height;
+    uint32 m_moves;
+    gint   m_x;
+    gint   m_y;
+    uint32 m_raws;
+    uint32 m_rawType;
+    uint32 m_rawButton;
+    uint32 m_rawModifiers;
 };
 
 // A cApplication in library mode: its own loop, counts exitInstance calls
@@ -682,11 +744,25 @@ public:
         injectButton(w, false, Button7, 5, 6, 0);
         none();
 
-        // Buttons 8 and 9 are ignored
+        // Buttons 8 and 9 (X1, X2): BUTTON events with their own bits
         injectButton(w, true, Button8, 5, 6, 0);
-        none();
+        next(event);
+        TESTS_ASSERT_EQUAL(event.type, (uint32)GWS_EVENT_BUTTON_DOWN);
+        TESTS_ASSERT_EQUAL(event.button, (uint32)GWS_BUTTON_X1);
+        TESTS_ASSERT_EQUAL(event.buttons, (uint32)GWS_BUTTON_X1);
         injectButton(w, false, Button8, 5, 6, 0);
-        none();
+        next(event);
+        TESTS_ASSERT_EQUAL(event.type, (uint32)GWS_EVENT_BUTTON_UP);
+        TESTS_ASSERT_EQUAL(event.button, (uint32)GWS_BUTTON_X1);
+        TESTS_ASSERT_EQUAL(event.buttons, (uint32)0);
+        injectButton(w, true, Button9, 5, 6, 0);
+        next(event);
+        TESTS_ASSERT_EQUAL(event.button, (uint32)GWS_BUTTON_X2);
+        TESTS_ASSERT_EQUAL(event.buttons, (uint32)GWS_BUTTON_X2);
+        injectButton(w, false, Button9, 5, 6, 0);
+        next(event);
+        TESTS_ASSERT_EQUAL(event.type, (uint32)GWS_EVENT_BUTTON_UP);
+        TESTS_ASSERT_EQUAL(event.buttons, (uint32)0);
 
         // Modifiers and the root coordinates
         injectMotion(w, 1, 2, 77, 88, ShiftMask | ControlMask | Mod1Mask | Mod4Mask);
@@ -765,6 +841,150 @@ public:
         cGwsLibrary::destroySurface(surface);
     }
 
+    // 9a. Text and VK of the keysyms that XLookupString gives no text for:
+    // a spare keycode is remapped to the keysym for the test, then restored
+    void test_keyText()
+    {
+        cLibraryScope scope;
+        cGwsEvent event;
+        GwsSurfaceId surface = makeSurface(200, 100, "text");
+        waitMapped(surface);
+        Window w = (Window)cGwsLibrary::getSurfaceNativeHandle(surface);
+
+        int minKeycode = 0;
+        int maxKeycode = 0;
+        XDisplayKeycodes(g_helper, &minKeycode, &maxKeycode);
+        KeyCode spare = (KeyCode)maxKeycode;
+        int perKeycode = 0;
+        KeySym* original = XGetKeyboardMapping(g_helper, spare, 1, &perKeycode);
+        TESTS_ASSERT(original != NULL);
+        KeySym saved = original[0];
+        XFree(original);
+
+        struct cTextCase
+        {
+            KeySym keysym;
+            const char* text;   // the expected UTF-8 bytes
+            uint32 length;
+        };
+        cTextCase cases[] = {
+            { 0x6C1,  "\xD0\xB0", 2 },        // Cyrillic_a
+            { 0xCE0,  "\xD7\x90", 2 },        // Hebrew_aleph
+            { 0x7E1,  "\xCE\xB1", 2 },        // Greek_alpha
+            { 0x20AC, "\xE2\x82\xAC", 3 },   // EuroSign
+        };
+        for (uint32 c = 0; c < sizeof(cases) / sizeof(cases[0]); c++)
+        {
+            KeySym ks = cases[c].keysym;
+            XChangeKeyboardMapping(g_helper, spare, 1, &ks, 1);
+            XSync(g_helper, False);
+            pumpAll();
+            injectKey(w, true, spare, 0);
+            next(event);
+            TESTS_ASSERT_EQUAL(event.type, (uint32)GWS_EVENT_KEY_DOWN);
+            TESTS_ASSERT_EQUAL(event.keysym, (uint32)ks);
+            TESTS_ASSERT_EQUAL(event.textLength, cases[c].length);
+            for (uint32 i = 0; i < cases[c].length; i++)
+                TESTS_ASSERT_EQUAL((unsigned char)event.text[i], (unsigned char)cases[c].text[i]);
+            TESTS_ASSERT_EQUAL(event.vk, (uint32)0);
+            injectKey(w, false, spare, 0);
+            drain();
+        }
+
+        // A keypad key: the VK, the KEYPAD flag and the character (XK_KP_Multiply is "*")
+        KeySym kpMultiply = 0xFFAA;
+        XChangeKeyboardMapping(g_helper, spare, 1, &kpMultiply, 1);
+        XSync(g_helper, False);
+        pumpAll();
+        injectKey(w, true, spare, 0);
+        next(event);
+        TESTS_ASSERT_EQUAL(event.keysym, (uint32)0xFFAA);
+        TESTS_ASSERT_EQUAL(event.vk, (uint32)0x6A);             // VK_MULTIPLY
+        TESTS_ASSERT_EQUAL(event.flags & GWS_EVENT_KEYPAD, (uint32)GWS_EVENT_KEYPAD);
+        // XLookupString gives the keypad character itself
+        TESTS_ASSERT_EQUAL(event.textLength, (uint32)1);
+        TESTS_ASSERT(event.text[0] == '*');
+        injectKey(w, false, spare, 0);
+        drain();
+
+        // Restore the spare keycode
+        XChangeKeyboardMapping(g_helper, spare, 1, &saved, 1);
+        XSync(g_helper, False);
+        pumpAll();
+        cGwsLibrary::destroySurface(surface);
+    }
+
+    // 9b. Auto-repeat: a KeyRelease followed by a KeyPress with the same
+    // keycode and time is not a release; the press is a KEY_DOWN with REPEAT
+    void test_keyRepeat()
+    {
+        cLibraryScope scope;
+        cGwsEvent event;
+        GwsSurfaceId surface = makeSurface(200, 100, "repeat");
+        waitMapped(surface);
+        Window w = (Window)cGwsLibrary::getSurfaceNativeHandle(surface);
+        KeyCode a = XKeysymToKeycode(g_helper, XK_a);
+
+        // The first press is not a repeat
+        injectKey(w, true, a, 0, 1000);
+        next(event);
+        TESTS_ASSERT_EQUAL(event.type, (uint32)GWS_EVENT_KEY_DOWN);
+        TESTS_ASSERT_EQUAL(event.flags & GWS_EVENT_REPEAT, (uint32)0);
+
+        // Autorepeat: release and press with the same time give one REPEAT KEY_DOWN
+        injectKey(w, false, a, 0, 1100);
+        injectKey(w, true, a, 0, 1100);
+        next(event);
+        TESTS_ASSERT_EQUAL(event.type, (uint32)GWS_EVENT_KEY_DOWN);
+        TESTS_ASSERT_EQUAL(event.flags & GWS_EVENT_REPEAT, (uint32)GWS_EVENT_REPEAT);
+        TESTS_ASSERT_EQUAL(event.keysym, (uint32)0x61);
+        TESTS_ASSERT(event.text[0] == 'a');
+        none();
+
+        // A second autorepeat pair
+        injectKey(w, false, a, 0, 1150);
+        injectKey(w, true, a, 0, 1150);
+        next(event);
+        TESTS_ASSERT_EQUAL(event.flags & GWS_EVENT_REPEAT, (uint32)GWS_EVENT_REPEAT);
+        none();
+
+        // The real release: a KEY_UP, no REPEAT
+        injectKey(w, false, a, 0, 1200);
+        next(event);
+        TESTS_ASSERT_EQUAL(event.type, (uint32)GWS_EVENT_KEY_UP);
+        TESTS_ASSERT_EQUAL(event.flags & GWS_EVENT_REPEAT, (uint32)0);
+
+        // A release and a press at different times are two events, the press is not a repeat
+        injectKey(w, false, a, 0, 1300);
+        injectKey(w, true, a, 0, 1400);
+        next(event);
+        TESTS_ASSERT_EQUAL(event.type, (uint32)GWS_EVENT_KEY_UP);
+        TESTS_ASSERT(cGwsLibrary::getEvent(event));
+        TESTS_ASSERT_EQUAL(event.type, (uint32)GWS_EVENT_KEY_DOWN);
+        TESTS_ASSERT_EQUAL(event.flags & GWS_EVENT_REPEAT, (uint32)0);
+        injectKey(w, false, a, 0, 1500);
+        drain();
+
+        // Modifier bits: Alt is Mod1, the Windows key is Mod4 (the state before the key)
+        injectKey(w, true, a, Mod1Mask, 1600);
+        next(event);
+        TESTS_ASSERT_EQUAL(event.modifiers, (uint32)GWS_MOD_ALT);
+        injectKey(w, false, a, Mod1Mask, 1601);
+        drain();
+        injectKey(w, true, a, Mod4Mask, 1602);
+        next(event);
+        TESTS_ASSERT_EQUAL(event.modifiers, (uint32)GWS_MOD_WIN);
+        injectKey(w, false, a, Mod4Mask, 1603);
+        drain();
+        injectKey(w, true, a, Mod1Mask | Mod4Mask | ShiftMask, 1604);
+        next(event);
+        TESTS_ASSERT_EQUAL(event.modifiers, (uint32)(GWS_MOD_ALT | GWS_MOD_WIN | GWS_MOD_SHIFT));
+        injectKey(w, false, a, 0, 1605);
+        drain();
+
+        cGwsLibrary::destroySurface(surface);
+    }
+
     // 9. Keys
     void test_keys()
     {
@@ -783,7 +1003,7 @@ public:
         TESTS_ASSERT_EQUAL(event.textLength, (uint32)1);
         TESTS_ASSERT(event.text[0] == 'a');
         TESTS_ASSERT(event.text[1] == 0);
-        TESTS_ASSERT_EQUAL(event.vk, (uint32)0);
+        TESTS_ASSERT_EQUAL(event.vk, (uint32)0x41);
 
         injectKey(w, true, a, ShiftMask);
         next(event);
@@ -816,6 +1036,7 @@ public:
         injectKey(w, true, XKeysymToKeycode(g_helper, XK_Shift_L), 0);
         next(event);
         TESTS_ASSERT_EQUAL(event.keysym, (uint32)0xFFE1);
+        TESTS_ASSERT_EQUAL(event.vk, (uint32)0x10);             // VK_SHIFT, not the sided code
         TESTS_ASSERT_EQUAL(event.modifiers, (uint32)0);
 
         // Latin-1 e-acute: the keymap of the server may not have it, so it is
@@ -1034,6 +1255,56 @@ public:
     }
 
     // 13. The cApplication bridge
+    // onSize, onMove and the raw event hook of a cWnd (in a cApplication)
+    void test_wndHooks()
+    {
+        cTestApp app;
+        TESTS_ASSERT(app.initialize(0, NULL));
+        for (uint32 i = 0; i < 5; i++)
+            app.pumpEvents(true, 20);
+        cTestPaintWnd* w = app.m_window;
+        Window xw = findWindowNamed("library");
+        TESTS_ASSERT(xw != None);
+
+        // onMove and onSize: a move and a resize of the window (no window manager)
+        uint32 sizes = w->m_sizes;
+        uint32 moves = w->m_moves;
+        w->setWindowRect(cRect(10, 20, 310, 170));
+        for (uint32 i = 0; i < 5; i++)
+            app.pumpEvents(true, 20);
+        TESTS_ASSERT(w->m_moves > moves);
+        TESTS_ASSERT_EQUAL(w->m_x, 10);
+        TESTS_ASSERT_EQUAL(w->m_y, 20);
+        TESTS_ASSERT(w->m_sizes > sizes);
+        TESTS_ASSERT_EQUAL(w->m_width, (uint32)300);
+        TESTS_ASSERT_EQUAL(w->m_height, (uint32)150);
+
+        // The raw hook is off by default: the callbacks still come
+        TESTS_ASSERT(!cGwsLibrary::getRawEvents());
+        uint32 raws = w->m_raws;
+        injectButton(xw, true, Button1, 5, 6, 0);
+        for (uint32 i = 0; i < 3; i++)
+            app.pumpEvents(false);
+        TESTS_ASSERT_EQUAL(w->m_raws, raws);
+
+        // On: the same X event is a BUTTON_DOWN record before its callback
+        cGwsLibrary::setRawEvents(true);
+        TESTS_ASSERT(cGwsLibrary::getRawEvents());
+        injectButton(xw, true, Button1, 5, 6, 0);
+        for (uint32 i = 0; i < 3; i++)
+            app.pumpEvents(false);
+        TESTS_ASSERT_EQUAL(w->m_raws, raws + 1);
+        TESTS_ASSERT_EQUAL(w->m_rawType, (uint32)GWS_EVENT_BUTTON_DOWN);
+        TESTS_ASSERT_EQUAL(w->m_rawButton, (uint32)GWS_BUTTON_LEFT);
+        injectKey(xw, true, XKeysymToKeycode(g_helper, XK_a), Mod4Mask, 2000);
+        for (uint32 i = 0; i < 3; i++)
+            app.pumpEvents(false);
+        TESTS_ASSERT_EQUAL(w->m_rawType, (uint32)GWS_EVENT_KEY_DOWN);
+        TESTS_ASSERT_EQUAL(w->m_rawModifiers, (uint32)GWS_MOD_WIN);
+        cGwsLibrary::setRawEvents(false);
+        app.shutdown();
+    }
+
     void test_application()
     {
         {
@@ -1118,9 +1389,12 @@ public:
         test_mouse();
         test_coalescing();
         test_keys();
+        test_keyRepeat();
+        test_keyText();
         test_windowEvents();
         test_postAndInvalidate();
         test_pointer();
+        test_wndHooks();
         test_application();
 
         XCloseDisplay(g_helper);

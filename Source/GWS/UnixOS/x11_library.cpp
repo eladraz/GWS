@@ -51,6 +51,7 @@
 #include "GWS/event.h"
 #include "GWS/library.h"
 #include "GWS/libraryOs.h"
+#include "GWS/keysym.h"
 
 #include <unistd.h>
 #include <fcntl.h>
@@ -81,6 +82,14 @@ static cArray<x11Surface>* g_x11Surfaces = NULL;
 
 // true when open() opened the X connection itself: only then close() closes it
 static bool g_x11OwnsDisplay = false;
+
+// The raw state of the cWnd windows while the raw event hook is on: the
+// same state as a surface has, with surface id GWS_NO_SURFACE
+static cArray<x11Surface>* g_x11RawWindows = NULL;
+
+// The X1 and X2 side buttons (GWS_BUTTON_X1/X2) that are down: X does not carry
+// them in the state masks, so they are tracked from their press and release
+static uint32 g_x11SideButtons = 0;
 
 // The wake up pipe (-1 while the library is closed)
 static int g_x11PipeRead = -1;
@@ -160,15 +169,21 @@ static uint32 x11ModifierBits(unsigned int state)
     return modifiers;
 }
 
+// The X button numbers of the side buttons (not in Xlib.h)
+#define X11_BUTTON_X1  8
+#define X11_BUTTON_X2  9
+
 /* The GwsMouseButton of an X button number, GWS_BUTTON_NONE for the others */
 static uint32 x11ButtonOf(unsigned int button)
 {
     switch (button)
     {
-    case Button1: return GWS_BUTTON_LEFT;
-    case Button2: return GWS_BUTTON_MIDDLE;
-    case Button3: return GWS_BUTTON_RIGHT;
-    default:      return GWS_BUTTON_NONE;
+    case Button1:        return GWS_BUTTON_LEFT;
+    case Button2:        return GWS_BUTTON_MIDDLE;
+    case Button3:        return GWS_BUTTON_RIGHT;
+    case X11_BUTTON_X1:  return GWS_BUTTON_X1;
+    case X11_BUTTON_X2:  return GWS_BUTTON_X2;
+    default:             return GWS_BUTTON_NONE;
     }
 }
 
@@ -202,7 +217,12 @@ static void x11KeyText(const char* buffer, int count, cGwsEvent& event)
     event.textLength = length;
 }
 
-/* A key press or release: keysym (as XLookupString maps it), keycode, text */
+/*
+ * A key press or release: keysym (as XLookupString maps it), keycode, the
+ * Windows virtual key, the keypad flag and the text. XLookupString gives only
+ * Latin-1 text, so a keysym it gives no text for (Cyrillic, Greek, Hebrew, the
+ * Euro sign, Unicode keysyms) takes its character from the keysym table.
+ */
 static void x11TranslateKey(XKeyEvent& key, bool pressed, cGwsEvent& event)
 {
     char buffer[64];
@@ -218,8 +238,25 @@ static void x11TranslateKey(XKeyEvent& key, bool pressed, cGwsEvent& event)
     event.modifiers = x11ModifierBits(key.state);
     event.keysym = (uint32)keysym;
     event.scanCode = key.keycode;
-    if (pressed)
+    event.vk = gwsKeysymToVk((uint32)keysym);
+    if (gwsKeysymIsKeypad((uint32)keysym))
+        event.flags |= GWS_EVENT_KEYPAD;
+    if (gwsKeysymIsExtended((uint32)keysym))
+        event.flags |= GWS_EVENT_EXTENDED;
+    if (!pressed)
+        return;
+
+    if (count > 0)
+    {
         x11KeyText(buffer, count, event);
+        return;
+    }
+    char utf8[4];
+    uint32 length = gwsUtf8Encode(gwsKeysymToUcs((uint32)keysym), utf8);
+    for (uint32 i = 0; i < length; i++)
+        event.text[i] = utf8[i];
+    event.text[length] = 0;
+    event.textLength = length;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -246,15 +283,21 @@ static Window x11EventWindow(const XEvent& event)
     }
 }
 
-/* Translate one event of 'surface' into the queue (see x11TranslateSurfaceEvent) */
-static void x11TranslateToQueue(const XEvent& event, x11Surface* surface)
+/*
+ * Translate one X event of 'surface' into the records it produces (at most two:
+ * a ConfigureNotify gives RESIZE and MOVE). 'repeat' is true for the KeyPress
+ * of an auto-repeat pair. Updates the surface state (the Expose series, the last
+ * size and origin). Returns the number of records written to 'out'.
+ */
+static uint32 x11TranslateRecords(const XEvent& event, x11Surface* surface,
+                                  bool repeat, cGwsEvent* out)
 {
     Window window = surface->m_window;
 
-    cGwsEvent out;
-    out.clear();
-    out.surface = surface->m_id;
-    out.timeMs = cGwsLibrary::nowMs();
+    cGwsEvent rec;
+    rec.clear();
+    rec.surface = surface->m_id;
+    rec.timeMs = cGwsLibrary::nowMs();
 
     switch (event.type)
     {
@@ -285,13 +328,13 @@ static void x11TranslateToQueue(const XEvent& event, x11Surface* surface)
                     surface->m_exposeBottom = bottom;
             }
             if (expose.count > 0)
-                return;
+                return 0;
             surface->m_exposeValid = false;
-            out.type = GWS_EVENT_EXPOSE;
-            out.x = surface->m_exposeLeft;
-            out.y = surface->m_exposeTop;
-            out.width = (uint32)(surface->m_exposeRight - surface->m_exposeLeft);
-            out.height = (uint32)(surface->m_exposeBottom - surface->m_exposeTop);
+            rec.type = GWS_EVENT_EXPOSE;
+            rec.x = surface->m_exposeLeft;
+            rec.y = surface->m_exposeTop;
+            rec.width = (uint32)(surface->m_exposeRight - surface->m_exposeLeft);
+            rec.height = (uint32)(surface->m_exposeBottom - surface->m_exposeTop);
         }
         break;
 
@@ -310,7 +353,7 @@ static void x11TranslateToQueue(const XEvent& event, x11Surface* surface)
                 if (!XTranslateCoordinates(d.m_display, window, d.m_root, 0, 0,
                                            &tx, &ty, &child))
                 {
-                    return;
+                    return 0;
                 }
                 rootX = tx;
                 rootY = ty;
@@ -325,24 +368,25 @@ static void x11TranslateToQueue(const XEvent& event, x11Surface* surface)
             surface->m_width = width;
             surface->m_height = height;
 
+            uint32 count = 0;
             if (resized)
             {
-                cGwsEvent resize = out;
-                resize.type = GWS_EVENT_RESIZE;
-                resize.width = width;
-                resize.height = height;
-                cGwsLibraryOs::queueNative(resize);
+                out[count] = rec;
+                out[count].type = GWS_EVENT_RESIZE;
+                out[count].width = width;
+                out[count].height = height;
+                count++;
             }
             if (moved)
             {
-                cGwsEvent move = out;
-                move.type = GWS_EVENT_MOVE;
-                move.x = rootX;
-                move.y = rootY;
-                cGwsLibraryOs::queueNative(move);
+                out[count] = rec;
+                out[count].type = GWS_EVENT_MOVE;
+                out[count].x = rootX;
+                out[count].y = rootY;
+                count++;
             }
+            return count;
         }
-        return;
 
     case ButtonPress:
     case ButtonRelease:
@@ -350,56 +394,60 @@ static void x11TranslateToQueue(const XEvent& event, x11Surface* surface)
             const XButtonEvent& button = event.xbutton;
             bool pressed = (event.type == ButtonPress);
             uint32 buttons = x11ButtonBits(button.state);
-            out.x = button.x;
-            out.y = button.y;
-            out.rootX = button.x_root;
-            out.rootY = button.y_root;
-            out.modifiers = x11ModifierBits(button.state);
+            rec.x = button.x;
+            rec.y = button.y;
+            rec.rootX = button.x_root;
+            rec.rootY = button.y_root;
+            rec.modifiers = x11ModifierBits(button.state);
 
             // The wheel: one WHEEL event per press, no button event
             if ((button.button >= Button4) && (button.button <= 7))
             {
                 if (!pressed)
-                    return;
-                out.type = GWS_EVENT_WHEEL;
-                out.buttons = buttons;
+                    return 0;
+                rec.type = GWS_EVENT_WHEEL;
+                rec.buttons = buttons;
                 if (button.button == Button4)
-                    out.wheelDelta = GWS_WHEEL_DELTA;
+                    rec.wheelDelta = GWS_WHEEL_DELTA;
                 else if (button.button == Button5)
-                    out.wheelDelta = -GWS_WHEEL_DELTA;
+                    rec.wheelDelta = -GWS_WHEEL_DELTA;
                 else if (button.button == 6)
-                    out.wheelHDelta = -GWS_WHEEL_DELTA;
+                    rec.wheelHDelta = -GWS_WHEEL_DELTA;
                 else
-                    out.wheelHDelta = GWS_WHEEL_DELTA;
+                    rec.wheelHDelta = GWS_WHEEL_DELTA;
                 break;
             }
 
-            // Buttons 8 and 9 (X1, X2) are ignored
+            // Buttons 1 to 3, and the X1 and X2 side buttons (8 and 9)
             uint32 changed = x11ButtonOf(button.button);
             if (changed == GWS_BUTTON_NONE)
-                return;
-            out.button = changed;
+                return 0;
+            if (pressed)
+                g_x11SideButtons |= (changed & (GWS_BUTTON_X1 | GWS_BUTTON_X2));
+            else
+                g_x11SideButtons &= ~(changed & (GWS_BUTTON_X1 | GWS_BUTTON_X2));
+            rec.button = changed;
             if (pressed)
             {
-                out.type = GWS_EVENT_BUTTON_DOWN;
-                out.buttons = buttons | changed;
+                rec.type = GWS_EVENT_BUTTON_DOWN;
+                rec.buttons = buttons | changed;
             }
             else
             {
-                out.type = GWS_EVENT_BUTTON_UP;
-                out.buttons = buttons & ~changed;
+                rec.type = GWS_EVENT_BUTTON_UP;
+                rec.buttons = buttons & ~changed;
             }
         }
         break;
 
     case MotionNotify:
-        out.type = GWS_EVENT_MOUSE_MOVE;
-        out.x = event.xmotion.x;
-        out.y = event.xmotion.y;
-        out.rootX = event.xmotion.x_root;
-        out.rootY = event.xmotion.y_root;
-        out.buttons = x11ButtonBits(event.xmotion.state);
-        out.modifiers = x11ModifierBits(event.xmotion.state);
+        rec.type = GWS_EVENT_MOUSE_MOVE;
+        rec.x = event.xmotion.x;
+        rec.y = event.xmotion.y;
+        rec.rootX = event.xmotion.x_root;
+        rec.rootY = event.xmotion.y_root;
+        rec.buttons = x11ButtonBits(event.xmotion.state);
+        rec.modifiers = x11ModifierBits(event.xmotion.state);
         break;
 
     case EnterNotify:
@@ -408,14 +456,14 @@ static void x11TranslateToQueue(const XEvent& event, x11Surface* surface)
             // Only the crossings of the pointer itself: not a grab, not into a child
             const XCrossingEvent& crossing = event.xcrossing;
             if ((crossing.mode != NotifyNormal) || (crossing.detail == NotifyInferior))
-                return;
-            out.type = (event.type == EnterNotify) ? GWS_EVENT_ENTER : GWS_EVENT_LEAVE;
-            out.x = crossing.x;
-            out.y = crossing.y;
-            out.rootX = crossing.x_root;
-            out.rootY = crossing.y_root;
-            out.buttons = x11ButtonBits(crossing.state);
-            out.modifiers = x11ModifierBits(crossing.state);
+                return 0;
+            rec.type = (event.type == EnterNotify) ? GWS_EVENT_ENTER : GWS_EVENT_LEAVE;
+            rec.x = crossing.x;
+            rec.y = crossing.y;
+            rec.rootX = crossing.x_root;
+            rec.rootY = crossing.y_root;
+            rec.buttons = x11ButtonBits(crossing.state);
+            rec.modifiers = x11ModifierBits(crossing.state);
         }
         break;
 
@@ -424,7 +472,7 @@ static void x11TranslateToQueue(const XEvent& event, x11Surface* surface)
         {
             const XFocusChangeEvent& focus = event.xfocus;
             if (focus.mode != NotifyNormal)
-                return;
+                return 0;
             switch (focus.detail)
             {
             case NotifyPointer:
@@ -432,11 +480,11 @@ static void x11TranslateToQueue(const XEvent& event, x11Surface* surface)
             case NotifyDetailNone:
             case NotifyVirtual:
             case NotifyNonlinearVirtual:
-                return;
+                return 0;
             default:
                 break;
             }
-            out.type = (event.type == FocusIn) ? GWS_EVENT_FOCUS_IN : GWS_EVENT_FOCUS_OUT;
+            rec.type = (event.type == FocusIn) ? GWS_EVENT_FOCUS_IN : GWS_EVENT_FOCUS_OUT;
         }
         break;
 
@@ -444,7 +492,9 @@ static void x11TranslateToQueue(const XEvent& event, x11Surface* surface)
     case KeyRelease:
         {
             XKeyEvent key = event.xkey;
-            x11TranslateKey(key, event.type == KeyPress, out);
+            x11TranslateKey(key, event.type == KeyPress, rec);
+            if (repeat && (event.type == KeyPress))
+                rec.flags |= GWS_EVENT_REPEAT;
         }
         break;
 
@@ -454,27 +504,120 @@ static void x11TranslateToQueue(const XEvent& event, x11Surface* surface)
             if ((event.xclient.message_type != d.m_wmProtocols) ||
                 ((Atom)event.xclient.data.l[0] != d.m_wmDeleteWindow))
             {
-                return;
+                return 0;
             }
             // The surface is not destroyed: the application decides
-            out.type = GWS_EVENT_CLOSE;
+            rec.type = GWS_EVENT_CLOSE;
         }
         break;
 
     default:
-        return;
+        return 0;
     }
 
-    cGwsLibraryOs::queueNative(out);
+    // The side buttons are part of the button state of the pointer and keys
+    switch (rec.type)
+    {
+    case GWS_EVENT_MOUSE_MOVE:
+    case GWS_EVENT_BUTTON_DOWN:
+    case GWS_EVENT_BUTTON_UP:
+    case GWS_EVENT_KEY_DOWN:
+    case GWS_EVENT_KEY_UP:
+    case GWS_EVENT_ENTER:
+    case GWS_EVENT_LEAVE:
+        rec.buttons |= g_x11SideButtons;
+        break;
+    default:
+        break;
+    }
+
+    out[0] = rec;
+    return 1;
 }
 
-bool x11TranslateSurfaceEvent(const XEvent& event)
+bool x11IsSurfaceWindow(Window window)
+{
+    return x11FindSurfaceByWindow(window) != NULL;
+}
+
+bool x11TranslateSurfaceEvent(const XEvent& event, bool repeat)
 {
     x11Surface* surface = x11FindSurfaceByWindow(x11EventWindow(event));
     if (surface == NULL)
         return false;
-    x11TranslateToQueue(event, surface);
+
+    cGwsEvent records[2];
+    uint32 count = x11TranslateRecords(event, surface, repeat, records);
+    for (uint32 i = 0; i < count; i++)
+        cGwsLibraryOs::queueNative(records[i]);
     return true;
+}
+
+/* The raw state of a cWnd window, created on first use from its geometry */
+static x11Surface* x11RawState(Window window)
+{
+    if (g_x11RawWindows == NULL)
+        g_x11RawWindows = new cArray<x11Surface>();
+    cArray<x11Surface>& table = *g_x11RawWindows;
+    for (uint32 i = 0; i < table.getSize(); i++)
+    {
+        if (table[i].m_window == window)
+            return &table[i];
+    }
+
+    x11Surface entry;
+    entry.m_id = GWS_NO_SURFACE;
+    entry.m_window = window;
+    entry.m_x = 0;
+    entry.m_y = 0;
+    entry.m_width = 0;
+    entry.m_height = 0;
+    entry.m_exposeValid = false;
+    entry.m_exposeLeft = 0;
+    entry.m_exposeTop = 0;
+    entry.m_exposeRight = 0;
+    entry.m_exposeBottom = 0;
+    XWindowAttributes attributes;
+    cX11Display& d = x11GetDisplay();
+    if (XGetWindowAttributes(d.m_display, window, &attributes))
+    {
+        entry.m_width = (uint32)attributes.width;
+        entry.m_height = (uint32)attributes.height;
+        int tx = 0;
+        int ty = 0;
+        Window child = None;
+        if (XTranslateCoordinates(d.m_display, window, d.m_root, 0, 0, &tx, &ty, &child))
+        {
+            entry.m_x = tx;
+            entry.m_y = ty;
+        }
+    }
+    table.append(entry);
+    return &table[table.getSize() - 1];
+}
+
+void x11ForgetRawWindow(Window window)
+{
+    if (g_x11RawWindows == NULL)
+        return;
+    cArray<x11Surface>& table = *g_x11RawWindows;
+    for (uint32 i = 0; i < table.getSize(); i++)
+    {
+        if (table[i].m_window == window)
+        {
+            table[i] = table[table.getSize() - 1];
+            table.changeSize(table.getSize() - 1);
+            return;
+        }
+    }
+}
+
+uint32 x11TranslateRawEvent(const XEvent& event, bool repeat, cGwsEvent* out)
+{
+    Window window = x11EventWindow(event);
+    if ((window == None) || (x11FindSurfaceByWindow(window) != NULL))
+        return 0;
+    return x11TranslateRecords(event, x11RawState(window), repeat, out);
 }
 
 uint32 x11ProcessWakeUp()
@@ -531,6 +674,7 @@ void cGwsLibraryOs::open(const cString&, bool& shared)
 
 void cGwsLibraryOs::close()
 {
+    g_x11SideButtons = 0;
     if (g_x11PipeRead >= 0)
         ::close(g_x11PipeRead);
     if (g_x11PipeWrite >= 0)

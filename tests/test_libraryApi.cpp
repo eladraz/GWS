@@ -47,6 +47,7 @@
 #include "GWS/event.h"
 #include "GWS/library.h"
 #include "GWS/libraryOs.h"
+#include "GWS/keysym.h"
 #include "GWS/exception.h"
 #include "tests.h"
 
@@ -150,12 +151,136 @@ public:
         TESTS_ASSERT_EQUAL(((cGwsClock&)plain).maxBlockMs(50), (uint32)50);
     }
 
+    // The keysym tables (no window system needed)
+    void test_keysyms()
+    {
+        // Table driven: every row maps its keysym to its VK, the keysyms are distinct
+        uint32 rows = gwsKeysymVkRowCount();
+        TESTS_ASSERT(rows >= 150);
+        for (uint32 i = 0; i < rows; i++)
+        {
+            uint32 keysym = 0;
+            uint32 vk = 0;
+            gwsKeysymVkRow(i, keysym, vk);
+            TESTS_ASSERT(vk != 0);
+            TESTS_ASSERT_EQUAL(gwsKeysymToVk(keysym), vk);
+            for (uint32 j = 0; j < i; j++)
+            {
+                uint32 other = 0;
+                uint32 otherVk = 0;
+                gwsKeysymVkRow(j, other, otherVk);
+                TESTS_ASSERT(other != keysym);
+            }
+        }
+        uint32 keysym = 1;
+        uint32 vk = 1;
+        gwsKeysymVkRow(rows, keysym, vk);
+        TESTS_ASSERT_EQUAL(keysym, (uint32)0);
+        TESTS_ASSERT_EQUAL(vk, (uint32)0);
+
+        // Letters, digits, function keys
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0x61), (uint32)0x41);
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0x41), (uint32)0x41);
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0x39), (uint32)0x39);
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0x21), (uint32)0x31);     // '!' is Shift+1
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0xFFBE), (uint32)0x70);   // F1
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0xFFD5), (uint32)0x87);   // F24
+        // Keypad: the keysym carries the NumLock state (KP_0 with NumLock, KP_Insert without)
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0xFFB0), (uint32)0x60);   // VK_NUMPAD0
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0xFF9E), (uint32)0x2D);   // VK_INSERT
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0xFFAF), (uint32)0x6F);   // VK_DIVIDE
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0xFFAE), (uint32)0x6E);   // VK_DECIMAL
+        // Modifiers, left and right
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0xFFE1), (uint32)0x10);   // VK_SHIFT
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0xFFE2), (uint32)0x10);
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0xFFE3), (uint32)0x11);   // VK_CONTROL
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0xFFE4), (uint32)0x11);
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0xFFE9), (uint32)0x12);   // VK_MENU
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0xFFEA), (uint32)0x12);
+        TESTS_ASSERT_EQUAL(gwsKeysymToVkSided(0xFFE1), (uint32)0xA0);   // VK_LSHIFT
+        TESTS_ASSERT_EQUAL(gwsKeysymToVkSided(0xFFE2), (uint32)0xA1);   // VK_RSHIFT
+        TESTS_ASSERT_EQUAL(gwsKeysymToVkSided(0xFFE3), (uint32)0xA2);   // VK_LCONTROL
+        TESTS_ASSERT_EQUAL(gwsKeysymToVkSided(0xFFE4), (uint32)0xA3);   // VK_RCONTROL
+        TESTS_ASSERT_EQUAL(gwsKeysymToVkSided(0xFFE9), (uint32)0xA4);   // VK_LMENU
+        TESTS_ASSERT_EQUAL(gwsKeysymToVkSided(0xFFEA), (uint32)0xA5);   // VK_RMENU
+        TESTS_ASSERT_EQUAL(gwsKeysymToVkSided(0x61), (uint32)0x41);
+        TESTS_ASSERT(gwsKeysymIsExtended(0xFFE4));
+        TESTS_ASSERT(gwsKeysymIsExtended(0xFF8D));
+        TESTS_ASSERT(gwsKeysymIsExtended(0xFF51));
+        TESTS_ASSERT(!gwsKeysymIsExtended(0xFFE3));
+        TESTS_ASSERT(!gwsKeysymIsExtended(0xFF95));   // KP_Home is the keypad key
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0xFFEB), (uint32)0x5B);   // VK_LWIN
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0xFFEC), (uint32)0x5C);   // VK_RWIN
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0xFF67), (uint32)0x5D);   // VK_APPS
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0xFFE5), (uint32)0x14);   // VK_CAPITAL
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0xFF14), (uint32)0x91);   // VK_SCROLL
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0xFF7F), (uint32)0x90);   // VK_NUMLOCK
+        // OEM keys (US layout)
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0x3D), (uint32)0xBB);     // VK_OEM_PLUS
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0x2C), (uint32)0xBC);     // VK_OEM_COMMA
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0x2D), (uint32)0xBD);     // VK_OEM_MINUS
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0x2E), (uint32)0xBE);     // VK_OEM_PERIOD
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0x3B), (uint32)0xBA);     // VK_OEM_1
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0x2F), (uint32)0xBF);     // VK_OEM_2
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0x60), (uint32)0xC0);     // VK_OEM_3
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0x5B), (uint32)0xDB);     // VK_OEM_4
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0x5C), (uint32)0xDC);     // VK_OEM_5
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0x5D), (uint32)0xDD);     // VK_OEM_6
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0x27), (uint32)0xDE);     // VK_OEM_7
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0xA7), (uint32)0xDF);     // VK_OEM_8
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0xA6), (uint32)0xE2);     // VK_OEM_102
+        // No virtual key
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0x0406), (uint32)0);      // Cyrillic
+        TESTS_ASSERT_EQUAL(gwsKeysymToVk(0xFFFFFF), (uint32)0);
+
+        // Keypad test
+        TESTS_ASSERT(gwsKeysymIsKeypad(0xFFB0));
+        TESTS_ASSERT(gwsKeysymIsKeypad(0xFF8D));
+        TESTS_ASSERT(!gwsKeysymIsKeypad(0xFF0D));
+        TESTS_ASSERT(!gwsKeysymIsKeypad(0x61));
+
+        // Unicode of the keysyms without Latin-1 text
+        TESTS_ASSERT_EQUAL(gwsKeysymToUcs(0x6C1), (uint32)0x430);  // Cyrillic_a
+        TESTS_ASSERT_EQUAL(gwsKeysymToUcs(0x6E1), (uint32)0x410);  // Cyrillic_A
+        TESTS_ASSERT_EQUAL(gwsKeysymToUcs(0x6FF), (uint32)0x42A);  // Cyrillic_HARDSIGN
+        TESTS_ASSERT_EQUAL(gwsKeysymToUcs(0x7C1), (uint32)0x391);  // Greek_ALPHA
+        TESTS_ASSERT_EQUAL(gwsKeysymToUcs(0x7D2), (uint32)0x3A3);  // Greek_SIGMA
+        TESTS_ASSERT_EQUAL(gwsKeysymToUcs(0x7E1), (uint32)0x3B1);  // Greek_alpha
+        TESTS_ASSERT_EQUAL(gwsKeysymToUcs(0x7F3), (uint32)0x3C2);  // Greek_finalsmallsigma
+        TESTS_ASSERT_EQUAL(gwsKeysymToUcs(0x7F9), (uint32)0x3C9);  // Greek_omega
+        TESTS_ASSERT_EQUAL(gwsKeysymToUcs(0xCE0), (uint32)0x5D0);  // Hebrew_aleph
+        TESTS_ASSERT_EQUAL(gwsKeysymToUcs(0xCFA), (uint32)0x5EA);  // Hebrew_taf
+        TESTS_ASSERT_EQUAL(gwsKeysymToUcs(0x20AC), (uint32)0x20AC); // EuroSign
+        TESTS_ASSERT_EQUAL(gwsKeysymToUcs(0xE9), (uint32)0xE9);     // Latin-1
+        TESTS_ASSERT_EQUAL(gwsKeysymToUcs(0x100263A), (uint32)0x263A); // Unicode keysym
+        TESTS_ASSERT_EQUAL(gwsKeysymToUcs(0xFF51), (uint32)0);       // Left: no text
+        TESTS_ASSERT_EQUAL(gwsKeysymToUcs(0x7D3), (uint32)0);        // unassigned
+
+        // UTF-8 encoding
+        char utf8[4];
+        TESTS_ASSERT_EQUAL(gwsUtf8Encode(0x41, utf8), (uint32)1);
+        TESTS_ASSERT_EQUAL(gwsUtf8Encode(0xE9, utf8), (uint32)2);
+        TESTS_ASSERT_EQUAL((unsigned char)utf8[0], (unsigned char)0xC3);
+        TESTS_ASSERT_EQUAL((unsigned char)utf8[1], (unsigned char)0xA9);
+        TESTS_ASSERT_EQUAL(gwsUtf8Encode(0x430, utf8), (uint32)2);
+        TESTS_ASSERT_EQUAL((unsigned char)utf8[0], (unsigned char)0xD0);
+        TESTS_ASSERT_EQUAL((unsigned char)utf8[1], (unsigned char)0xB0);
+        TESTS_ASSERT_EQUAL(gwsUtf8Encode(0x20AC, utf8), (uint32)3);
+        TESTS_ASSERT_EQUAL((unsigned char)utf8[0], (unsigned char)0xE2);
+        TESTS_ASSERT_EQUAL((unsigned char)utf8[1], (unsigned char)0x82);
+        TESTS_ASSERT_EQUAL((unsigned char)utf8[2], (unsigned char)0xAC);
+        TESTS_ASSERT_EQUAL(gwsUtf8Encode(0x1F600, utf8), (uint32)4);
+        TESTS_ASSERT_EQUAL(gwsUtf8Encode(0xD800, utf8), (uint32)0);
+        TESTS_ASSERT_EQUAL(gwsUtf8Encode(0, utf8), (uint32)0);
+    }
+
     virtual void test()
     {
         test_eventRecord();
         test_constants();
         test_surfaceParams();
         test_clock();
+        test_keysyms();
     }
 
     // Return the name of the module

@@ -361,7 +361,17 @@ bool x11IsPointerCaptured();
  * x11ProcessWakeUp drains the wake up pipe and queues GWS_EVENT_WAKEUP; it
  * returns the number of wake ups queued.
  */
-bool x11TranslateSurfaceEvent(const XEvent& event);
+bool x11TranslateSurfaceEvent(const XEvent& event, bool repeat);
+bool x11IsSurfaceWindow(Window window);
+
+/*
+ * The raw event hook of the cWnd windows: the records of one X event of a
+ * cWnd window (out has room for two), 0 for the surfaces and the other events.
+ * x11ForgetRawWindow drops the raw state of a window that was closed.
+ */
+struct cGwsEvent;
+uint32 x11TranslateRawEvent(const XEvent& event, bool repeat, cGwsEvent* out);
+void x11ForgetRawWindow(Window window);
 uint32 x11ProcessWakeUp();
 
 /*

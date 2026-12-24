@@ -47,7 +47,6 @@
 #include "xStl/except/exception.h"
 #include "xStl/except/trace.h"
 #include "xStl/os/os.h"
-#include "xStl/os/os.h"
 #include "GWS/gwsdef.h"
 #include "GWS/exception.h"
 #include "GWS/event.h"
@@ -72,6 +71,7 @@ static bool                          g_applicationMode = false;
 static volatile bool                 g_quitRequested = false;
 static bool                          g_quitQueued = false;
 static uint32                        g_nextSurfaceId = 1;
+static bool                          g_rawEvents = false;
 static cGwsClock*                    g_clock = NULL;
 
 static cArray<cGwsEvent>*            g_queue = NULL;
@@ -517,6 +517,16 @@ int cGwsLibrary::getWakeupFd()
 
 /////////////////////////////////////////////////////////////////////////////
 // cGwsLibrary: time
+
+void cGwsLibrary::setRawEvents(bool on)
+{
+    g_rawEvents = on;
+}
+
+bool cGwsLibrary::getRawEvents()
+{
+    return g_rawEvents;
+}
 
 void cGwsLibrary::setClock(cGwsClock* clock)
 {

@@ -120,7 +120,10 @@ static cX11Window* x11EventWindow(Window xwin)
     return w;
 }
 
-/* Convert the X modifier state into the cWnd flags (mac macMouseFlags) */
+/*
+ * Convert the X modifier state into the cWnd flags (mac macMouseFlags). Alt is
+ * Mod1 and the Windows key is Mod4.
+ */
 static uint32 x11MouseFlags(unsigned int state)
 {
     uint32 flags = 0;
@@ -128,17 +131,28 @@ static uint32 x11MouseFlags(unsigned int state)
         flags |= cWnd::ControlDown;
     if (state & ShiftMask)
         flags |= cWnd::ShiftDown;
+    if (state & Mod1Mask)
+        flags |= cWnd::AltDown;
+    if (state & Mod4Mask)
+        flags |= cWnd::WinDown;
     return flags;
 }
 
-/* The keyboard modifiers kept by the window (mac macKeyFlags) */
-static uint32 x11KeyFlags(const H_EXTRA_DATA& extra)
+/*
+ * The keyboard modifiers kept by the window (mac macKeyFlags) and the Alt and
+ * Windows keys of the state of the key event (before the key)
+ */
+static uint32 x11KeyFlags(const H_EXTRA_DATA& extra, unsigned int state)
 {
     uint32 flags = 0;
     if (extra.m_isControlDown)
         flags |= cWnd::ControlDown;
     if (extra.m_isShiftDown)
         flags |= cWnd::ShiftDown;
+    if (extra.m_isAltDown)
+        flags |= cWnd::AltDown;
+    if (state & Mod4Mask)
+        flags |= cWnd::WinDown;
     return flags;
 }
 
@@ -415,7 +429,7 @@ static void x11KeyEvent(XKeyEvent& event, bool pressed)
         bool wasDown = *flag;
         *flag = true;
         if (!wasDown)
-            x11DispatchChar(xwin, x11KeyFlags(w->m_extra), modifierCode);
+            x11DispatchChar(xwin, x11KeyFlags(w->m_extra, event.state), modifierCode);
         return;
     }
 
@@ -426,7 +440,7 @@ static void x11KeyEvent(XKeyEvent& event, bool pressed)
     w->m_extra.m_isShiftDown = (event.state & ShiftMask) != 0;
     w->m_extra.m_isControlDown = (event.state & ControlMask) != 0;
     w->m_extra.m_isAltDown = (event.state & Mod1Mask) != 0;
-    uint32 flags = x11KeyFlags(w->m_extra);
+    uint32 flags = x11KeyFlags(w->m_extra, event.state);
 
     gchar special = 0;
     if (x11SpecialKey(keysym, special))
@@ -456,12 +470,53 @@ static void x11ClientMessage(const XClientMessageEvent& event)
     x11WindowClosed(x11FindWindow(event.window));
 }
 
-/* Dispatch one X event to the GWS windows */
-static void x11DispatchEvent(XEvent& event)
+/*
+ * X autorepeat sends KeyRelease and KeyPress back to back with the same keycode,
+ * time and window (the release is not a real release). True for such a pair.
+ */
+static bool x11IsAutoRepeat(const XKeyEvent& release, const XEvent& next)
+{
+    return (next.type == KeyPress) &&
+           (next.xkey.keycode == release.keycode) &&
+           (next.xkey.time == release.time) &&
+           (next.xkey.window == release.window);
+}
+
+/*
+ * The raw event hook (GWS library mode): the X event of a cWnd window is
+ * translated and each record is passed to cWnd::onRawEvent, before the callback
+ * of the event (the window may be closed by a record's callback: checked again).
+ */
+static void x11RawWindowEvent(XEvent& event, bool repeat)
+{
+    cX11Window* w = x11FindWindow(event.xany.window);
+    if ((w == NULL) || (w->m_object == NULL))
+        return;
+
+    cGwsEvent records[2];
+    uint32 count = x11TranslateRawEvent(event, repeat, records);
+    for (uint32 i = 0; i < count; i++)
+    {
+        cX11Window* now = x11FindWindow(event.xany.window);
+        if ((now == NULL) || (now->m_object == NULL))
+            break;
+        cWnd* object = now->m_object;
+        cGwsEvent record = records[i];
+        x11Guard([=] { object->onRawEvent(record); });
+    }
+}
+
+/*
+ * Dispatch one X event to the GWS windows. 'repeat' is true for the KeyPress of
+ * an auto-repeat pair (see x11PumpEvents).
+ */
+static void x11DispatchEvent(XEvent& event, bool repeat)
 {
     // Native surfaces (library mode) are queued, not dispatched to a cWnd
-    if (x11TranslateSurfaceEvent(event))
+    if (x11TranslateSurfaceEvent(event, repeat))
         return;
+    if (cGwsLibrary::getRawEvents())
+        x11RawWindowEvent(event, repeat);
 
     switch (event.type)
     {
@@ -807,15 +862,41 @@ static uint32 x11DispatchTimers()
     return fired;
 }
 
-/* Dispatch every queued event, returns how many */
+/*
+ * Dispatch every queued event, returns how many. An auto-repeat pair of a
+ * surface is one KEY_DOWN with the REPEAT flag (the release is dropped); for a
+ * cWnd window the pair is dispatched as always, and its press is marked as a
+ * repeat for the raw event hook.
+ */
 static uint32 x11PumpEvents(Display* display)
 {
     uint32 count = 0;
+    bool repeatNext = false;
     while (!g_x11Quit && (XPending(display) > 0))
     {
         XEvent event;
         XNextEvent(display, &event);
-        x11DispatchEvent(event);
+        bool repeat = repeatNext;
+        repeatNext = false;
+
+        if ((event.type == KeyRelease) && (XPending(display) > 0))
+        {
+            XEvent next;
+            XPeekEvent(display, &next);
+            if (x11IsAutoRepeat(event.xkey, next))
+            {
+                if (x11IsSurfaceWindow(event.xkey.window))
+                {
+                    XNextEvent(display, &next);
+                    x11DispatchEvent(next, true);
+                    count++;
+                    continue;
+                }
+                repeatNext = true;
+            }
+        }
+
+        x11DispatchEvent(event, repeat);
         count++;
     }
     return count;

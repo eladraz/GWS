@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2000-2007, Elad Raz. All rights reserved.
+ * Copyright (c) 2000-2026, Elad Raz. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -431,6 +431,18 @@ void cWnd::onScroll()
 }
 
 void cWnd::onTimer(guint id)
+{
+}
+
+void cWnd::onSize(guint width, guint height)
+{
+}
+
+void cWnd::onMove(gint x, gint y)
+{
+}
+
+void cWnd::onRawEvent(const cGwsEvent& event)
 {
 }
 

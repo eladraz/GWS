@@ -639,10 +639,35 @@ void x11WindowConfigured(cX11Window* window)
         return;
 
     // Same as WM_SIZE / setFrameSize: the back-buffer follows the size
+    cRect oldRect = window->m_rect;
     window->m_rect = x11ParentRect(window);
     window->ensureBackBuffer();
     if (window->m_object != NULL)
         cWndOs::changeBackPaintWindow(window->m_object);
+
+    // onMove and onSize, when the origin and the size changed
+    cWnd* object = window->m_object;
+    if (object == NULL)
+        return;
+    bool moved = (oldRect.getUpperLeftX() != window->m_rect.getUpperLeftX()) ||
+                 (oldRect.getUpperLeftY() != window->m_rect.getUpperLeftY());
+    bool resized = (oldRect.getWidth() != window->m_rect.getWidth()) ||
+                   (oldRect.getHeight() != window->m_rect.getHeight());
+    // The callbacks may close the window: it is looked up again before onSize
+    Window xwin = window->m_window;
+    if (moved)
+    {
+        gint x = window->m_rect.getUpperLeftX();
+        gint y = window->m_rect.getUpperLeftY();
+        x11Guard([=] { object->onMove(x, y); });
+    }
+    cX11Window* now = x11FindWindow(xwin);
+    if (resized && (now != NULL) && (now->m_object == object))
+    {
+        guint width = now->m_rect.getWidth();
+        guint height = now->m_rect.getHeight();
+        x11Guard([=] { object->onSize(width, height); });
+    }
 }
 
 void x11WindowClosed(cX11Window* window)
@@ -663,6 +688,7 @@ void x11WindowClosed(cX11Window* window)
     cWnd* object = window->m_object;
     window->m_object = NULL;
     window->m_isDirty = false;
+    x11ForgetRawWindow(window->m_window);
     if (!window->m_isDesktop && (window->m_window != None))
     {
         cX11Display& d = x11GetDisplay();

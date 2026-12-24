@@ -381,6 +381,15 @@ public:
                                   int32 x, int32 y, int32 width, int32 height);
 
     /*
+     * The raw event hook of the cWnd windows: when on, every X event of a
+     * cWnd window is also translated into a cGwsEvent record and passed to
+     * cWnd::onRawEvent() before its callback. Surfaces are not affected (they
+     * always queue their records). Off by default.
+     */
+    static void setRawEvents(bool on);
+    static bool getRawEvents();
+
+    /*
      * The native handle of a surface, for diagnostics and for the image presentation: the X11 Window id
      * (as a number), 0 if the backend has none.
      */

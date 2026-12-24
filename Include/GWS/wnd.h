@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2000-2007, Elad Raz. All rights reserved.
+ * Copyright (c) 2000-2026, Elad Raz. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -76,6 +76,9 @@
  *
  * Author: Elad Raz <e@eladraz.com>
  */
+// The GWS library mode record (GWS/event.h), used by cWnd::onRawEvent
+struct cGwsEvent;
+
 class cWnd
 {
 public:
@@ -316,7 +319,11 @@ public:
         // The control key is down
         ControlDown = 1,
         // The shift key is down
-        ShiftDown = 2
+        ShiftDown = 2,
+        // The alt key is down
+        AltDown = 4,
+        // The Windows (Super) key is down (X11 only for now)
+        WinDown = 8
     };
 
     /*
@@ -433,6 +440,32 @@ public:
      * id - The identifier given to setTimer().
      */
     virtual void onTimer(guint id);
+
+    /*
+     * Called when the size of the window changed (the X11 ConfigureNotify).
+     *
+     * width, height - The new client size in pixels.
+     */
+    virtual void onSize(guint width, guint height);
+
+    /*
+     * Called when the window moved (the X11 ConfigureNotify). The origin
+     * is in the coordinates of the parent window, as getWindowRect() gives it.
+     *
+     * x, y - The new upper left corner.
+     */
+    virtual void onMove(gint x, gint y);
+
+    /*
+     * The raw event hook. When cGwsLibrary::setRawEvents(true) is set, the
+     * X events of the window are also translated into cGwsEvent records (the
+     * records of the library mode, surface 0) and passed here one by one, before
+     * the matching onXxx callback. Off by default; the window still gets its
+     * callbacks in either case.
+     *
+     * event - The record (valid only during the call).
+     */
+    virtual void onRawEvent(const cGwsEvent& event);
 
     /*
      * Start a timer: onTimer(id) is called every 'milliseconds' until
