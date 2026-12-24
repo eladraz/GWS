@@ -135,6 +135,12 @@ public:
      */
     void setSysColor(uint32 index, uint32 rgb);
 
+    /*
+     * Replaces the entries [0, min(count, MOTIF_SYSCOLOR_COUNT)) with rgb[0..], the rest untouched.
+     * No derivation from a base: the Win95 table is given entry by entry.
+     */
+    void setTable(const uint32* rgb, uint32 count);
+
     // The colors the painters use (all 0x00RRGGBB).
     uint32 base() const            { return m_sys[MOTIF_COLOR_BTNFACE]; }
     uint32 topShadow() const       { return m_sys[MOTIF_COLOR_BTNHIGHLIGHT]; }

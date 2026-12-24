@@ -68,6 +68,14 @@ cMotifMetrics::cMotifMetrics()
     captionButton = 16;
     captionButtonGap = 2;
     smallCaptionHeight = 16;
+    captionCellWidth = 16;
+    captionCellHeight = 16;
+    captionRuleRows = 0;
+    smallCellWidth = 14;
+    smallCellHeight = 14;
+    menuCellSize = 16;
+    menuBarRuleRows = 0;
+    thumbMetric = 12;
     minTrackWidth = 112;
     minTrackHeight = 28;
     menuBarHeight = 20;
@@ -120,7 +128,7 @@ bool cMotifMetrics::getSystemMetric(uint32 smIndex, int32& value) const
     case SM_CXDLGFRAME_:
     case SM_CYDLGFRAME_:  v = dlgFrameWidth; break;
     case SM_CYVTHUMB_:
-    case SM_CXHTHUMB_:      v = scrollMinThumb; break;
+    case SM_CXHTHUMB_:      v = thumbMetric; break;
     case SM_CXICON_:
     case SM_CYICON_:        v = iconSize; break;
     case SM_CXCURSOR_:
@@ -130,8 +138,8 @@ bool cMotifMetrics::getSystemMetric(uint32 smIndex, int32& value) const
     case SM_CXMINTRACK_:    v = minTrackWidth; break;
     case SM_CYMIN_:
     case SM_CYMINTRACK_:    v = minTrackHeight; break;
-    case SM_CXSIZE_:
-    case SM_CYSIZE_:        v = captionButton; break;
+    case SM_CXSIZE_:        v = captionCellWidth; break;
+    case SM_CYSIZE_:        v = captionCellHeight; break;
     case SM_CXFRAME_:
     case SM_CYFRAME_:       v = frameWidth; break;
     case SM_CXDOUBLECLK_:
@@ -141,10 +149,10 @@ bool cMotifMetrics::getSystemMetric(uint32 smIndex, int32& value) const
     case SM_CXSMICON_:
     case SM_CYSMICON_:      v = smallIconSize; break;
     case SM_CYSMCAPTION_:   v = smallCaptionHeight; break;
-    case SM_CXSMSIZE_:
-    case SM_CYSMSIZE_:      v = smallCaptionHeight - 2; break;
+    case SM_CXSMSIZE_:      v = smallCellWidth; break;
+    case SM_CYSMSIZE_:      v = smallCellHeight; break;
     case SM_CXMENUSIZE_:
-    case SM_CYMENUSIZE_:    v = captionButton; break;
+    case SM_CYMENUSIZE_:    v = menuCellSize; break;
     case SM_CXDRAG_:
     case SM_CYDRAG_:        v = dragSize; break;
     case SM_CXMENUCHECK_:

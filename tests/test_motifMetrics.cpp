@@ -93,6 +93,15 @@ public:
         TESTS_ASSERT_EQUAL(m.cursorSize, 32);
         TESTS_ASSERT_EQUAL(m.dragSize, 4);
         TESTS_ASSERT_EQUAL(m.doubleClickSize, 4);
+        // The cell and rule fields: the Motif values
+        TESTS_ASSERT_EQUAL(m.captionCellWidth, 16);
+        TESTS_ASSERT_EQUAL(m.captionCellHeight, 16);
+        TESTS_ASSERT_EQUAL(m.captionRuleRows, 0);
+        TESTS_ASSERT_EQUAL(m.smallCellWidth, 14);
+        TESTS_ASSERT_EQUAL(m.smallCellHeight, 14);
+        TESTS_ASSERT_EQUAL(m.menuCellSize, 16);
+        TESTS_ASSERT_EQUAL(m.menuBarRuleRows, 0);
+        TESTS_ASSERT_EQUAL(m.thumbMetric, 12);
     }
 
     void test_systemMetric()
@@ -102,7 +111,8 @@ public:
         const cRow rows[] = {
             { 2, 16 }, { 3, 16 }, { 4, 20 }, { 5, 1 }, { 7, 3 }, { 9, 12 }, { 15, 20 }, { 30, 16 },
             { 32, 4 }, { 45, 2 }, { 49, 16 }, { 51, 16 }, { 52, 14 }, { 71, 13 }, { 36, 4 }, { 68, 4 },
-            { 20, 16 }, { 21, 16 }, { 10, 12 }, { 53, 14 }, { 34, 112 }, { 35, 28 }, { 55, 16 } };
+            { 20, 16 }, { 21, 16 }, { 10, 12 }, { 53, 14 }, { 34, 112 }, { 35, 28 }, { 55, 16 },
+            { 31, 16 }, { 54, 16 }, { 28, 112 }, { 29, 28 }, { 51, 16 } };
         for (uint32 i = 0; i < sizeof(rows) / sizeof(rows[0]); i++)
         {
             int32 value = 0;

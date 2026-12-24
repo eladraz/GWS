@@ -223,6 +223,14 @@
     <ClCompile Include="$(GWS_PATH)\Source\GWS\rect.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\skin.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\skinDC.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\skinPainter.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\Win95Style\win95Defaults.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\Win95Style\win95PaintBasic.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\Win95Style\win95PaintButtons.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\Win95Style\win95PaintScroll.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\Win95Style\win95PaintCaption.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\Win95Style\win95PaintMenu.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\Win95Style\win95PaintTools.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\view.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\wnd.cpp" />
   </ItemGroup>
@@ -243,6 +251,10 @@
     <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\scrollbarButtons.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\skin.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\skinDC.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\skinPainter.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\skinPaintTypes.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\Win95Style\win95Paint.h" />
+    <ClInclude Include="$(GWS_PATH)\Source\GWS\Win95Style\win95PaintInternal.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\motifPalette.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\motifPaint.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\motifMetrics.h" />

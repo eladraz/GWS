@@ -227,6 +227,30 @@
     <ClCompile Include="$(GWS_PATH)\Source\GWS\skin.cpp">
       <Filter>Source Files\GWS</Filter>
     </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\Win95Style\win95Defaults.cpp">
+      <Filter>Source Files\GWS\Win95Style</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\Win95Style\win95PaintBasic.cpp">
+      <Filter>Source Files\GWS\Win95Style</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\Win95Style\win95PaintButtons.cpp">
+      <Filter>Source Files\GWS\Win95Style</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\Win95Style\win95PaintScroll.cpp">
+      <Filter>Source Files\GWS\Win95Style</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\Win95Style\win95PaintCaption.cpp">
+      <Filter>Source Files\GWS\Win95Style</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\Win95Style\win95PaintMenu.cpp">
+      <Filter>Source Files\GWS\Win95Style</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\Win95Style\win95PaintTools.cpp">
+      <Filter>Source Files\GWS\Win95Style</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\skinPainter.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
     <ClCompile Include="$(GWS_PATH)\Source\GWS\skinDC.cpp">
       <Filter>Source Files\GWS</Filter>
     </ClCompile>
@@ -284,6 +308,18 @@
       <Filter>Header Files\GWS\MotifStyle</Filter>
     </ClInclude>
     <ClInclude Include="$(GWS_PATH)\Include\GWS\skinDC.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\skinPainter.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\Win95Style\win95Paint.h">
+      <Filter>Header Files\GWS\Win95Style</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Source\GWS\Win95Style\win95PaintInternal.h">
+      <Filter>Source Files\GWS\Win95Style</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\skinPaintTypes.h">
       <Filter>Header Files\GWS</Filter>
     </ClInclude>
     <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\motifPalette.h">

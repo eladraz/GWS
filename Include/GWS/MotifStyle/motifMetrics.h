@@ -69,6 +69,16 @@ public:
     int32 captionButton;        // 16: square caption button (system menu, min, max, close)
     int32 captionButtonGap;     // 2: between caption buttons and to the bar's inner edge minus 1
     int32 smallCaptionHeight;   // 16: tool window caption
+    // Cell sizes (GetSystemMetrics SM_CXSIZE ... and NONCLIENTMETRICS) and the rule rows that
+    // a skin adds under a bar. Motif: the values below; the rule rows are 0.
+    int32 captionCellWidth;     // 16: SM_CXSIZE (iCaptionWidth)
+    int32 captionCellHeight;    // 16: SM_CYSIZE
+    int32 captionRuleRows;      // 0: rows of the caption bar that are a rule, not caption (iCaptionHeight = captionHeight - this)
+    int32 smallCellWidth;       // 14: SM_CXSMSIZE (iSmCaptionWidth)
+    int32 smallCellHeight;      // 14: SM_CYSMSIZE
+    int32 menuCellSize;         // 16: SM_CXMENUSIZE / SM_CYMENUSIZE (iMenuWidth)
+    int32 menuBarRuleRows;      // 0: rows of the menu bar that are a rule (iMenuHeight = menuBarHeight - this)
+    int32 thumbMetric;          // 12: SM_CYVTHUMB / SM_CXHTHUMB
     int32 minTrackWidth;        // 112
     int32 minTrackHeight;       // 28 (caption + frames)
 

@@ -170,6 +170,14 @@
     <ClCompile Include="test_point.cpp" />
     <ClCompile Include="test_rect.cpp" />
     <ClCompile Include="test_skinDC.cpp" />
+    <ClCompile Include="test_skinPainterApi.cpp" />
+    <ClCompile Include="test_win95Metrics.cpp" />
+    <ClCompile Include="test_win95Palette.cpp" />
+    <ClCompile Include="test_win95PaintBasic.cpp" />
+    <ClCompile Include="test_win95PaintBars.cpp" />
+    <ClCompile Include="test_win95PaintControls.cpp" />
+    <ClCompile Include="test_win95PaintGolden.cpp" />
+    <ClCompile Include="test_win95PaintTools.cpp" />
     <ClCompile Include="test_cursor.cpp" />
     <ClCompile Include="test_cursorImage.cpp" />
     <ClCompile Include="test_imageBackend.cpp" />

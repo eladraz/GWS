@@ -149,7 +149,15 @@ set(GWS_TEST_SOURCES
 	test_motifPalette.cpp
 	test_point.cpp
 	test_rect.cpp
-	test_skinDC.cpp)
+	test_skinDC.cpp
+	test_skinPainterApi.cpp
+	test_win95Metrics.cpp
+	test_win95PaintBasic.cpp
+	test_win95PaintBars.cpp
+	test_win95PaintControls.cpp
+	test_win95PaintGolden.cpp
+	test_win95PaintTools.cpp
+	test_win95Palette.cpp)
 # The library runtime tests drive an X server through a second connection (X11 only)
 if(GWS_BACKEND STREQUAL "X11")
 	list(APPEND GWS_TEST_SOURCES test_library.cpp)

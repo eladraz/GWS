@@ -146,6 +146,13 @@ uint32 cMotifPalette::getSysColor(uint32 index) const
     return m_sys[index];
 }
 
+void cMotifPalette::setTable(const uint32* rgb, uint32 count)
+{
+    uint32 n = count < (uint32)MOTIF_SYSCOLOR_COUNT ? count : (uint32)MOTIF_SYSCOLOR_COUNT;
+    for (uint32 i = 0; i < n; i++)
+        m_sys[i] = rgb[i];
+}
+
 void cMotifPalette::setSysColor(uint32 index, uint32 rgb)
 {
     if (index >= MOTIF_SYSCOLOR_COUNT)

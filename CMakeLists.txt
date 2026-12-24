@@ -137,6 +137,7 @@ list(APPEND GWS_LIB_FILES
 	Source/GWS/rect.cpp
 	Source/GWS/skin.cpp
 	Source/GWS/skinDC.cpp
+	Source/GWS/skinPainter.cpp
 	Source/GWS/view.cpp
 	Source/GWS/wnd.cpp
 )
@@ -171,6 +172,16 @@ list(APPEND GWS_LIB_FILES
 	Source/GWS/MotifStyle/scrollbarButtons.cpp
 	Source/GWS/MotifStyle/skin.cpp
 	Source/GWS/MotifStyle/textControl.cpp
+)
+
+list(APPEND GWS_LIB_FILES
+	Source/GWS/Win95Style/win95Defaults.cpp
+	Source/GWS/Win95Style/win95PaintBasic.cpp
+	Source/GWS/Win95Style/win95PaintButtons.cpp
+	Source/GWS/Win95Style/win95PaintScroll.cpp
+	Source/GWS/Win95Style/win95PaintCaption.cpp
+	Source/GWS/Win95Style/win95PaintMenu.cpp
+	Source/GWS/Win95Style/win95PaintTools.cpp
 )
 
 # Platform backends. Each one adds its sources and the system libraries it needs.
