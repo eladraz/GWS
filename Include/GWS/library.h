@@ -71,6 +71,8 @@
 #include "GWS/clipboard.h"
 #include "GWS/skinPainter.h"
 
+class cRasterSurface;
+
 /*
  * The value of the timeout argument of the pump that means "no limit".
  */
@@ -352,6 +354,14 @@ public:
     static void setTimer(uint32 timerId, uint32 intervalMs);
 
     /*
+     * The time left until the next library timer is due, in milliseconds of the library clock (0 when
+     * it is already due). Returns false when no library timer runs. An external poll loop blocks for at most
+     * this long (and for its own timeout) and then calls pumpEvents(false): with the real clock this is the
+     * host time to sleep; with the virtual clock it only says when the timer would fire.
+     */
+    static bool getNextTimerDelayMs(uint32& delayMs);
+
+    /*
      * Stop a library timer (no effect if it does not run). Events of that timer
      * that are already in the queue are removed.
      */
@@ -553,6 +563,15 @@ public:
      * A NULL 'bits' presents nothing and keeps the damage. Throws GWS_ERROR_BAD_SURFACE.
      */
     static uint32 presentSurfaceDamage(GwsSurfaceId surface, const uint8* bits, uint32 bytesPerLine);
+
+    /*
+     * The composed pixels of one surface (image backend only; the native backend throws GWS_ERROR_UNSUPPORTED).
+     * 'out' becomes a new owned 32 bpp BGRX raster. With clientAreaOnly the client area alone (the size of the
+     * surface's client). Otherwise the frame of the surface (getSurfaceFrameExtents) is added around it; the image
+     * backend paints no decorations, so the frame area holds the desktop color. Only this surface is composed:
+     * windows above it do not show. Throws GWS_ERROR_BAD_SURFACE.
+     */
+    static void snapshotSurface(GwsSurfaceId surface, cRasterSurface& out, bool clientAreaOnly);
 
     ////////////////////////////////////////////////////////////////////////
     // Screen and pointer

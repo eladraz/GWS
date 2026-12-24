@@ -580,6 +580,25 @@ void cGwsLibraryOs::dropClipboardEvent(uint32 requestId)
     }
 }
 
+bool cGwsLibrary::getNextTimerDelayMs(uint32& delayMs)
+{
+    requireInitialized();
+    uint64 due = 0;
+    if (!nextTimerDue(due))
+        return false;
+    uint64 now = libraryNowMs();
+    uint64 delay = (due > now) ? (due - now) : 0;
+    delayMs = (delay > GWS_WAIT_FOREVER) ? (uint32)GWS_WAIT_FOREVER : (uint32)delay;
+    return true;
+}
+
+void cGwsLibrary::snapshotSurface(GwsSurfaceId surface, cRasterSurface& out, bool clientAreaOnly)
+{
+    if (!cGwsImageBackend::isActive())
+        XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+    cGwsImageBackend::snapshotSurface(surface, out, clientAreaOnly);
+}
+
 void cGwsLibrary::shutdown()
 {
     if (g_initialized)

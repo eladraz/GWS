@@ -96,7 +96,8 @@ public:
     // The color of the uncovered desktop, 0x00RRGGBB.
     uint32 desktopColor;
     // Install cGwsImageClock as the library clock in open() unless the program installed one with
-    // cGwsLibrary::setClock() before init().
+    // cGwsLibrary::setClock() before init(). false selects the REAL clock: the host monotonic
+    // clock, and pumpEvents(true, ms) really sleeps (woken by wakeUp()) instead of returning at once.
     bool virtualClock;
 };
 
@@ -279,6 +280,9 @@ public:
      * on the pixels). Written through Vision (cBMPImage::saveBMP). Throws on a file error.
      */
     static void snapshot(const cString& path);
+
+    // The composed pixels of one surface (semantics in cGwsLibrary::snapshotSurface). Throws GWS_ERROR_BAD_SURFACE.
+    static void snapshotSurface(GwsSurfaceId surface, cRasterSurface& out, bool clientAreaOnly);
 
     // The virtual clock of the backend (valid while active), for tests that advance time directly.
     static cGwsImageClock& getClock();

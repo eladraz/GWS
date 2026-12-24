@@ -54,6 +54,8 @@
 
 // The largest size of the virtual screen and of a surface in each direction
 #define GWS_IMAGE_MAX_DIMENSION  (16384)
+// The longest sleep of the real-clock pump between two looks at the wake up flag (ms)
+#define GWS_IMAGE_SLEEP_SLICE_MS (5)
 
 /////////////////////////////////////////////////////////////////////////////
 // State (one per process; the backend is never freed)
@@ -63,7 +65,8 @@ static GwsBackendKind       g_kind = GWS_BACKEND_KIND_NATIVE;
 static bool                 g_optionsSet = false;
 static cGwsImageOptions     g_options;
 static bool                 g_active = false;
-static bool                 g_wakeRequested = false;
+// Written by wakeUp() (any thread) and read by the real-clock sleep of pump()
+static volatile bool        g_wakeRequested = false;
 static cGwsImageClock       g_clock;
 static cArray<cGwsImageSurface*>* g_stack = NULL;
 static GwsSurfaceId         g_focus = GWS_NO_SURFACE;
@@ -248,10 +251,22 @@ void cGwsImageBackend::close()
     g_wakeRequested = false;
 }
 
-uint32 cGwsImageBackend::pump(uint32)
+uint32 cGwsImageBackend::pump(uint32 blockMs)
 {
     if (!g_active)
         return 0;
+    // The real clock: block for the wanted time, in slices, unless a wake up arrives first
+    if ((cGwsLibraryOs::getClock() == NULL) && (blockMs > 0))
+    {
+        uint32 left = blockMs;
+        while (!g_wakeRequested && (left > 0))
+        {
+            uint32 slice = (left < GWS_IMAGE_SLEEP_SLICE_MS) ? left : GWS_IMAGE_SLEEP_SLICE_MS;
+            cOS::sleepMillisecond(slice);
+            if (left != GWS_WAIT_FOREVER)
+                left -= slice;
+        }
+    }
     // The clipboard requests are answered first
     uint32 handled = imageClipboardAnswer();
     if (!g_wakeRequested)

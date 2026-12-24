@@ -40,7 +40,7 @@
  * (pointer, buttons, wheel, keys, text, virtual time, snapshots). The runner is independent of the
  * backend: its default input sink is cGwsImageBackend::getInput() but any cGwsInputSink works. The
  * application's cGwsScriptHandler sees every command first: it can add commands, override a built-in one,
- * or ask for a retry.
+ * or ask for a retry. Extension commands are registered with cGwsScriptRunner::registerScriptCommand().
  *
  * Grammar. A script is text, one command per line (LF or CRLF; a leading UTF-8 byte order mark is skipped).
  *
@@ -75,8 +75,8 @@
  * space, tab, back, backspace, delete, insert, home, end, prior, pgup, next, pgdn, left, up, right, down, shift,
  * control, ctrl, menu, alt.
  *
- * A command that is none of the above is an error. The handler of the application sees every command first,
- * so it can also add a command or replace a built-in one.
+ * A command that is none of the above is looked up in the extension commands, then it is an error. The handler of
+ * the application sees every command first, so it can also replace a built-in one.
  *
  * Author: Elad Raz <e@eladraz.com>
  */
@@ -132,6 +132,48 @@ public:
      * (and the built-in rule without a handler) is: cGwsLibrary::getQueuedCount() == 0 && !hasPendingEvents().
      */
     virtual bool isIdle() { return (cGwsLibrary::getQueuedCount() == 0) && !cGwsLibrary::hasPendingEvents(); }
+};
+
+/*
+ * class cGwsScriptContext
+ *
+ * What an extension command (cGwsScriptCommandHandler) sees besides its arguments: the library clock and the
+ * time the command has been waiting, so a command can time out without blocking the pump.
+ */
+class cGwsScriptContext
+{
+public:
+    cGwsScriptContext(uint32 line, uint64 firstMs) : m_line(line), m_firstMs(firstMs) {}
+
+    // The 1 based line of the command.
+    uint32 getLine() const { return m_line; }
+    // The library clock (cGwsLibrary::nowMs()).
+    uint64 nowMs() const;
+    // Milliseconds since the command first ran (0 on its first attempt). A command that returns GWS_SCRIPT_RETRY
+    // keeps its own state; the runner forgets it when the command completes.
+    uint64 getElapsedMs() const;
+
+private:
+    uint32 m_line;
+    uint64 m_firstMs;
+};
+
+/*
+ * class cGwsScriptCommandHandler
+ *
+ * An extension command, registered with cGwsScriptRunner::registerScriptCommand(). It is called with the
+ * parsed command (name, arguments) and a context. Return:
+ *  - GWS_SCRIPT_HANDLED: the command is done (the runner moves on);
+ *  - GWS_SCRIPT_RETRY: "not yet": the runner returns GWS_STEP_BLOCKED and calls the command again at the next step
+ *    (the caller's loop runs in between, so the pump is never blocked);
+ *  - throw cGwsException(GWS_ERROR_SCRIPT) to fail (the runner adds the line; the runner is finished).
+ * The handler is not owned and must outlive its registration.
+ */
+class cGwsScriptCommandHandler
+{
+public:
+    virtual ~cGwsScriptCommandHandler() {}
+    virtual GwsScriptResult execute(const cGwsScriptCommand& command, cGwsScriptContext& context) = 0;
 };
 
 /*
@@ -226,6 +268,14 @@ public:
      */
     static bool parseVk(const cString& name, uint32& vk);
 
+    /*
+     * Extension commands, process wide like the library. 'name' is case folded; 'handler' is not owned (NULL
+     * removes the name). A name of a built-in command (move, click, wait-idle, snapshot, quit, ...) never reaches the
+     * handler: the built-in runs. Handlers run after the application's cGwsScriptHandler::onCommand().
+     */
+    static void registerScriptCommand(const cString& name, cGwsScriptCommandHandler* handler);
+    static cGwsScriptCommandHandler* findScriptCommand(const cString& name);
+
 private:
     cGwsScriptRunner(const cGwsScriptRunner&);
     cGwsScriptRunner& operator = (const cGwsScriptRunner&);
@@ -233,6 +283,9 @@ private:
     cGwsScript m_script;
     uint32 m_next;
     uint32 m_executed;
+    // true while the current command has been attempted (it returned BLOCKED); m_firstMs is its first attempt
+    bool m_attempting;
+    uint64 m_firstMs;
     bool m_finished;
     cGwsInputSink* m_input;
     cGwsScriptHandler* m_handler;

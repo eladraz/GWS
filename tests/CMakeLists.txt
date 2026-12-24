@@ -143,6 +143,9 @@ set(GWS_TEST_SOURCES
 	test_imageKeycode.cpp
 	test_cursorArgb.cpp
 	test_scriptRelative.cpp
+	test_realClock.cpp
+	test_surfaceSnapshot.cpp
+	test_scriptCommands.cpp
 	test_motifMetrics.cpp
 	test_motifPaintApi.cpp
 	test_motifPaintBars.cpp

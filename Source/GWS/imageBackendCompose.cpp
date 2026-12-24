@@ -76,6 +76,23 @@ void cGwsImageBackend::composeScreen(cRasterSurface& screen)
     }
 }
 
+void cGwsImageBackend::snapshotSurface(GwsSurfaceId surface, cRasterSurface& out, bool clientAreaOnly)
+{
+    cGwsImageSurface* image = imageRequire(surface);
+    cGwsFrameExtents extents;
+    if (!clientAreaOnly)
+        cGwsLibrary::getSurfaceFrameExtents(surface, extents);
+    uint32 clientWidth = image->raster->getWidth();
+    uint32 clientHeight = image->raster->getHeight();
+    uint32 width = clientWidth + extents.left + extents.right;
+    uint32 height = clientHeight + extents.top + extents.bottom;
+    out.createOwned(width, height, cRasterFormat::makeBgrx32(), false, 4);
+    // The frame area (none when clientAreaOnly) is the desktop color: the backend paints no decorations
+    out.fillAll(imageOptions().desktopColor);
+    out.bitBlt((int32)extents.left, (int32)extents.top, (int32)clientWidth, (int32)clientHeight,
+               *image->raster, 0, 0);
+}
+
 void cGwsImageBackend::snapshot(const cString& path)
 {
     cRasterSurface screen;

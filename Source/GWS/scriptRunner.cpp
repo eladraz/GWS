@@ -317,8 +317,78 @@ bool cGwsScriptRunner::parseVk(const cString& name, uint32& vk)
     return false;
 }
 
+/////////////////////////////////////////////////////////////////////////////
+// Extension commands
+
+struct cGwsScriptExtension
+{
+    cString name;
+    cGwsScriptCommandHandler* handler;
+};
+
+// Allocated on first use and never freed (like the library registries)
+static cArray<cGwsScriptExtension>* g_extensions = NULL;
+
+static cArray<cGwsScriptExtension>& extensionArray()
+{
+    if (g_extensions == NULL)
+        g_extensions = new cArray<cGwsScriptExtension>();
+    return *g_extensions;
+}
+
+uint64 cGwsScriptContext::nowMs() const
+{
+    return cGwsLibrary::nowMs();
+}
+
+uint64 cGwsScriptContext::getElapsedMs() const
+{
+    uint64 now = cGwsLibrary::nowMs();
+    return (now > m_firstMs) ? (now - m_firstMs) : 0;
+}
+
+void cGwsScriptRunner::registerScriptCommand(const cString& name, cGwsScriptCommandHandler* handler)
+{
+    cArray<cGwsScriptExtension>& table = extensionArray();
+    for (uint32 i = 0; i < table.getSize(); i++)
+    {
+        if (table[i].name.icompare(name) == 0)
+        {
+            if (handler == NULL)
+            {
+                table[i] = table[table.getSize() - 1];
+                table.changeSize(table.getSize() - 1);
+            }
+            else
+            {
+                table[i].handler = handler;
+            }
+            return;
+        }
+    }
+    if (handler == NULL)
+        return;
+    cGwsScriptExtension extension;
+    extension.name = name;
+    extension.handler = handler;
+    table.append(extension);
+}
+
+cGwsScriptCommandHandler* cGwsScriptRunner::findScriptCommand(const cString& name)
+{
+    if (g_extensions == NULL)
+        return NULL;
+    for (uint32 i = 0; i < g_extensions->getSize(); i++)
+    {
+        if ((*g_extensions)[i].name.icompare(name) == 0)
+            return (*g_extensions)[i].handler;
+    }
+    return NULL;
+}
+
 cGwsScriptRunner::cGwsScriptRunner() :
-    m_next(0), m_executed(0), m_finished(false), m_input(NULL), m_handler(NULL)
+    m_next(0), m_executed(0), m_attempting(false), m_firstMs(0), m_finished(false),
+    m_input(NULL), m_handler(NULL)
 {
 }
 
@@ -368,6 +438,12 @@ GwsStepResult cGwsScriptRunner::step()
     if (m_input == NULL)
         m_input = &cGwsImageBackend::getInput();
     cGwsInputSink& input = *m_input;
+    // The first attempt of a command starts its waiting time (cGwsScriptContext::getElapsedMs)
+    if (!m_attempting)
+    {
+        m_attempting = true;
+        m_firstMs = cGwsLibrary::nowMs();
+    }
 
     GwsStepResult result = GWS_STEP_DONE;
     try
@@ -568,7 +644,15 @@ GwsStepResult cGwsScriptRunner::step()
             }
             else
             {
-                runnerError(command.line, cString(XSTL_STRING("unknown command '")) + name + cString(XSTL_STRING("'")));
+                cGwsScriptCommandHandler* extension = findScriptCommand(name);
+                if (extension == NULL)
+                    runnerError(command.line, cString(XSTL_STRING("unknown command '")) + name + cString(XSTL_STRING("'")));
+                cGwsScriptContext context(command.line, m_firstMs);
+                GwsScriptResult extResult = extension->execute(command, context);
+                if (extResult == GWS_SCRIPT_RETRY)
+                    return GWS_STEP_BLOCKED;
+                if (extResult == GWS_SCRIPT_NOT_HANDLED)
+                    runnerError(command.line, cString(XSTL_STRING("command '")) + name + cString(XSTL_STRING("' not handled")));
             }
         }
     }
@@ -585,6 +669,7 @@ GwsStepResult cGwsScriptRunner::step()
 
     if (result == GWS_STEP_BLOCKED)
         return result;
+    m_attempting = false;
     m_next++;
     m_executed++;
     return (result == GWS_STEP_FINISHED) ? GWS_STEP_FINISHED : GWS_STEP_DONE;

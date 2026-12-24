@@ -45,6 +45,7 @@
 #include "xStl/types.h"
 #include "xStl/data/string.h"
 #include "xStl/data/array.h"
+#include "xStl/os/os.h"
 #include "GWS/event.h"
 #include "GWS/keysym.h"
 #include "GWS/library.h"
@@ -449,7 +450,11 @@ public:
 
     virtual void advanceMs(uint32 ms)
     {
-        cGwsImageBackend::getClock().advance(ms);
+        // The real clock waits the host time; the virtual one moves
+        if (cGwsLibraryOs::getClock() == NULL)
+            cOS::sleepMillisecond(ms);
+        else
+            cGwsImageBackend::getClock().advance(ms);
         cGwsLibrary::pumpEvents(false);
     }
 };

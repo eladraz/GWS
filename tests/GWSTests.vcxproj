@@ -196,6 +196,9 @@
     <ClCompile Include="test_imageKeycode.cpp" />
     <ClCompile Include="test_cursorArgb.cpp" />
     <ClCompile Include="test_scriptRelative.cpp" />
+    <ClCompile Include="test_realClock.cpp" />
+    <ClCompile Include="test_surfaceSnapshot.cpp" />
+    <ClCompile Include="test_scriptCommands.cpp" />
     <ClCompile Include="test_motifMetrics.cpp" />
     <ClCompile Include="test_motifPaintApi.cpp" />
     <ClCompile Include="test_motifPaintBars.cpp" />
