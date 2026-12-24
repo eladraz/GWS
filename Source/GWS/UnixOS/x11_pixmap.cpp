@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2000-2007, Elad Raz. All rights reserved.
+ * Copyright (c) 2000-2026, Elad Raz. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -215,7 +215,7 @@ void cPixmapOs::init(const cDisplay& display,
     if ((impl->m_width == 0) || (impl->m_height == 0))
         return;
 
-    CHECK_MSG(image.imageCompression == GwsImageSpec::ImageCompressionNone,
+    CHECK_MSG(image.imageCompression == cImageSpec::ImageCompressionNone,
               "X11Pixmap: Compressed images are not supported");
     CHECK_MSG((image.imageBitsPerPixel == 1) ||
               (image.imageBitsPerPixel == 2) ||
