@@ -51,6 +51,7 @@
 #include "GWS/event.h"
 #include "GWS/library.h"
 #include "GWS/libraryOs.h"
+#include "GWS/imageBackend.h"
 #include "GWS/keysym.h"
 
 #include <unistd.h>
@@ -649,8 +650,16 @@ uint32 x11ProcessWakeUp()
 /////////////////////////////////////////////////////////////////////////////
 // cGwsLibraryOs: connection
 
-void cGwsLibraryOs::open(const cString&, bool& shared)
+void cGwsLibraryOs::open(const cString& displayName, bool& shared)
 {
+    GwsBackendKind kind = GWS_BACKEND_KIND_NATIVE;
+    cGwsImageOptions imageOptions;
+    cGwsBackendSelect::resolve(displayName, kind, imageOptions);
+    if (kind == GWS_BACKEND_KIND_IMAGE)
+    {
+        cGwsImageBackend::open(imageOptions, shared);
+        return;
+    }
     // A cApplication (or a cWnd created earlier) may have opened the connection
     shared = x11IsDisplayOpen();
     x11GetDisplay();
@@ -674,6 +683,7 @@ void cGwsLibraryOs::open(const cString&, bool& shared)
 
 void cGwsLibraryOs::close()
 {
+    GWS_IMAGE_FORWARD(close());
     g_x11SideButtons = 0;
     if (g_x11PipeRead >= 0)
         ::close(g_x11PipeRead);
@@ -696,6 +706,7 @@ void cGwsLibraryOs::close()
 
 void cGwsLibraryOs::wakeUp()
 {
+    GWS_IMAGE_FORWARD(wakeUp());
     // Async-signal and thread safe: one byte, a full pipe is fine
     if (g_x11PipeWrite >= 0)
     {
@@ -707,6 +718,7 @@ void cGwsLibraryOs::wakeUp()
 
 int cGwsLibraryOs::getPollFd()
 {
+    GWS_IMAGE_FORWARD(getPollFd());
     if (!x11IsDisplayOpen())
         return -1;
     return ConnectionNumber(x11GetDisplay().m_display);
@@ -714,6 +726,7 @@ int cGwsLibraryOs::getPollFd()
 
 int cGwsLibraryOs::getWakeupFd()
 {
+    GWS_IMAGE_FORWARD(getWakeupFd());
     return g_x11PipeRead;
 }
 
@@ -780,6 +793,7 @@ static void x11StoreSurfaceTitle(Display* display, Window window, const cString&
 
 void cGwsLibraryOs::createSurface(GwsSurfaceId surface, const cGwsSurfaceParams& params)
 {
+    GWS_IMAGE_FORWARD(createSurface(surface, params));
     cX11Display& d = x11GetDisplay();
 
     Window transient = None;
@@ -852,6 +866,7 @@ void cGwsLibraryOs::createSurface(GwsSurfaceId surface, const cGwsSurfaceParams&
 
 void cGwsLibraryOs::destroySurface(GwsSurfaceId surface)
 {
+    GWS_IMAGE_FORWARD(destroySurface(surface));
     x11Surface* entry = x11FindSurface(surface);
     if (entry == NULL)
         return;
@@ -868,6 +883,7 @@ void cGwsLibraryOs::destroySurface(GwsSurfaceId surface)
 
 void cGwsLibraryOs::showSurface(GwsSurfaceId surface, bool show)
 {
+    GWS_IMAGE_FORWARD(showSurface(surface, show));
     x11Surface* entry = x11FindSurface(surface);
     if (entry == NULL)
         return;
@@ -880,6 +896,7 @@ void cGwsLibraryOs::showSurface(GwsSurfaceId surface, bool show)
 
 void cGwsLibraryOs::setSurfaceTitle(GwsSurfaceId surface, const cString& title)
 {
+    GWS_IMAGE_FORWARD(setSurfaceTitle(surface, title));
     x11Surface* entry = x11FindSurface(surface);
     if (entry == NULL)
         return;
@@ -891,6 +908,7 @@ void cGwsLibraryOs::setSurfaceTitle(GwsSurfaceId surface, const cString& title)
 void cGwsLibraryOs::setSurfaceRect(GwsSurfaceId surface,
                                    int32 x, int32 y, uint32 width, uint32 height)
 {
+    GWS_IMAGE_FORWARD(setSurfaceRect(surface, x, y, width, height));
     x11Surface* entry = x11FindSurface(surface);
     if (entry == NULL)
         return;
@@ -902,6 +920,7 @@ void cGwsLibraryOs::setSurfaceRect(GwsSurfaceId surface,
 void cGwsLibraryOs::getSurfaceRect(GwsSurfaceId surface,
                                    int32& x, int32& y, uint32& width, uint32& height)
 {
+    GWS_IMAGE_FORWARD(getSurfaceRect(surface, x, y, width, height));
     x11Surface* entry = x11FindSurface(surface);
     if (entry == NULL)
         return;
@@ -913,6 +932,7 @@ void cGwsLibraryOs::getSurfaceRect(GwsSurfaceId surface,
 
 void cGwsLibraryOs::raiseSurface(GwsSurfaceId surface)
 {
+    GWS_IMAGE_FORWARD(raiseSurface(surface));
     x11Surface* entry = x11FindSurface(surface);
     if (entry != NULL)
         XRaiseWindow(x11GetDisplay().m_display, entry->m_window);
@@ -920,6 +940,7 @@ void cGwsLibraryOs::raiseSurface(GwsSurfaceId surface)
 
 void cGwsLibraryOs::lowerSurface(GwsSurfaceId surface)
 {
+    GWS_IMAGE_FORWARD(lowerSurface(surface));
     x11Surface* entry = x11FindSurface(surface);
     if (entry != NULL)
         XLowerWindow(x11GetDisplay().m_display, entry->m_window);
@@ -927,6 +948,7 @@ void cGwsLibraryOs::lowerSurface(GwsSurfaceId surface)
 
 void cGwsLibraryOs::setSurfaceTransientFor(GwsSurfaceId surface, GwsSurfaceId owner)
 {
+    GWS_IMAGE_FORWARD(setSurfaceTransientFor(surface, owner));
     x11Surface* entry = x11FindSurface(surface);
     if (entry == NULL)
         return;
@@ -947,6 +969,7 @@ void cGwsLibraryOs::setSurfaceTransientFor(GwsSurfaceId surface, GwsSurfaceId ow
 
 bool cGwsLibraryOs::grabInput(GwsSurfaceId surface)
 {
+    GWS_IMAGE_FORWARD(grabInput(surface));
     x11Surface* entry = x11FindSurface(surface);
     if (entry == NULL)
         XSTL_THROW(cGwsException, GWS_ERROR_BAD_SURFACE);
@@ -977,6 +1000,7 @@ bool cGwsLibraryOs::grabInput(GwsSurfaceId surface)
 
 void cGwsLibraryOs::ungrabInput()
 {
+    GWS_IMAGE_FORWARD(ungrabInput());
     cX11Display& d = x11GetDisplay();
     XUngrabPointer(d.m_display, CurrentTime);
     XUngrabKeyboard(d.m_display, CurrentTime);
@@ -985,6 +1009,7 @@ void cGwsLibraryOs::ungrabInput()
 
 void cGwsLibraryOs::focusSurface(GwsSurfaceId surface)
 {
+    GWS_IMAGE_FORWARD(focusSurface(surface));
     x11Surface* entry = x11FindSurface(surface);
     if (entry != NULL)
         XSetInputFocus(x11GetDisplay().m_display, entry->m_window,
@@ -993,6 +1018,7 @@ void cGwsLibraryOs::focusSurface(GwsSurfaceId surface)
 
 uint64 cGwsLibraryOs::getSurfaceNativeHandle(GwsSurfaceId surface)
 {
+    GWS_IMAGE_FORWARD(getSurfaceNativeHandle(surface));
     x11Surface* entry = x11FindSurface(surface);
     if (entry == NULL)
         return 0;
@@ -1004,6 +1030,7 @@ uint64 cGwsLibraryOs::getSurfaceNativeHandle(GwsSurfaceId surface)
 
 void cGwsLibraryOs::getScreenSize(uint32& width, uint32& height)
 {
+    GWS_IMAGE_FORWARD(getScreenSize(width, height));
     cX11Display& d = x11GetDisplay();
     width = (uint32)XDisplayWidth(d.m_display, d.m_screen);
     height = (uint32)XDisplayHeight(d.m_display, d.m_screen);
@@ -1012,6 +1039,7 @@ void cGwsLibraryOs::getScreenSize(uint32& width, uint32& height)
 void cGwsLibraryOs::queryPointer(int32& rootX, int32& rootY,
                                  uint32& buttons, uint32& modifiers)
 {
+    GWS_IMAGE_FORWARD(queryPointer(rootX, rootY, buttons, modifiers));
     cX11Display& d = x11GetDisplay();
     Window root = None;
     Window child = None;
@@ -1040,6 +1068,7 @@ void cGwsLibraryOs::queryPointer(int32& rootX, int32& rootY,
 void cGwsLibraryOs::putSurfacePixels(GwsSurfaceId surface, const uint8* bits, uint32 bytesPerLine,
                                      int32 x, int32 y, uint32 width, uint32 height)
 {
+    GWS_IMAGE_FORWARD(putSurfacePixels(surface, bits, bytesPerLine, x, y, width, height));
     x11Surface* entry = x11FindSurface(surface);
     if (entry == NULL)
         XSTL_THROW(cGwsException, GWS_ERROR_BAD_SURFACE);
@@ -1082,6 +1111,7 @@ void cGwsLibraryOs::setSurfaceSizeLimits(GwsSurfaceId surface,
                                          uint32 minWidth, uint32 minHeight,
                                          uint32 maxWidth, uint32 maxHeight)
 {
+    GWS_IMAGE_FORWARD(setSurfaceSizeLimits(surface, minWidth, minHeight, maxWidth, maxHeight));
     x11Surface* entry = x11FindSurface(surface);
     if (entry == NULL)
         return;
@@ -1113,6 +1143,7 @@ void cGwsLibraryOs::setSurfaceSizeLimits(GwsSurfaceId surface,
 void cGwsLibraryOs::setSurfaceIcon(GwsSurfaceId surface, const uint32* argb,
                                    uint32 width, uint32 height)
 {
+    GWS_IMAGE_FORWARD(setSurfaceIcon(surface, argb, width, height));
     x11Surface* entry = x11FindSurface(surface);
     if (entry == NULL)
         XSTL_THROW(cGwsException, GWS_ERROR_BAD_SURFACE);

@@ -54,6 +54,9 @@
 #define GWS_ERROR_NOT_INITIALIZED  (4 + GWS_EXCEPTION_BASE)
 #define GWS_ERROR_BAD_SURFACE      (5 + GWS_EXCEPTION_BASE)
 #define GWS_ERROR_UNSUPPORTED      (6 + GWS_EXCEPTION_BASE)
+// Image backend and input scripts
+#define GWS_ERROR_SCRIPT           (7 + GWS_EXCEPTION_BASE)
+#define GWS_ERROR_IMAGE_IDLE       (8 + GWS_EXCEPTION_BASE)
 
 /*
  * class cGwsException

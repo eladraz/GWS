@@ -48,134 +48,168 @@
 #include "GWS/event.h"
 #include "GWS/library.h"
 #include "GWS/libraryOs.h"
+#include "GWS/imageBackend.h"
 
-void cGwsLibraryOs::open(const cString&, bool& shared)
+void cGwsLibraryOs::open(const cString& displayName, bool& shared)
 {
+    GwsBackendKind kind = GWS_BACKEND_KIND_NATIVE;
+    cGwsImageOptions imageOptions;
+    cGwsBackendSelect::resolve(displayName, kind, imageOptions);
+    if (kind == GWS_BACKEND_KIND_IMAGE)
+    {
+        cGwsImageBackend::open(imageOptions, shared);
+        return;
+    }
     shared = false;
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
 void cGwsLibraryOs::close()
 {
+    GWS_IMAGE_FORWARD(close());
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
-uint32 cGwsLibraryOs::pump(uint32)
+uint32 cGwsLibraryOs::pump(uint32 blockMs)
 {
+    GWS_IMAGE_FORWARD(pump(blockMs));
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
 bool cGwsLibraryOs::hasPending()
 {
+    GWS_IMAGE_FORWARD(hasPending());
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
 int cGwsLibraryOs::getPollFd()
 {
+    GWS_IMAGE_FORWARD(getPollFd());
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
 int cGwsLibraryOs::getWakeupFd()
 {
+    GWS_IMAGE_FORWARD(getWakeupFd());
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
 void cGwsLibraryOs::wakeUp()
 {
+    GWS_IMAGE_FORWARD(wakeUp());
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
-bool cGwsLibraryOs::getNextTimerDue(uint64&)
+bool cGwsLibraryOs::getNextTimerDue(uint64& dueMs)
 {
+    GWS_IMAGE_FORWARD(getNextTimerDue(dueMs));
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
-void cGwsLibraryOs::createSurface(GwsSurfaceId, const cGwsSurfaceParams&)
+void cGwsLibraryOs::createSurface(GwsSurfaceId surface, const cGwsSurfaceParams& params)
 {
+    GWS_IMAGE_FORWARD(createSurface(surface, params));
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
-void cGwsLibraryOs::destroySurface(GwsSurfaceId)
+void cGwsLibraryOs::destroySurface(GwsSurfaceId surface)
 {
+    GWS_IMAGE_FORWARD(destroySurface(surface));
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
-void cGwsLibraryOs::showSurface(GwsSurfaceId, bool)
+void cGwsLibraryOs::showSurface(GwsSurfaceId surface, bool show)
 {
+    GWS_IMAGE_FORWARD(showSurface(surface, show));
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
-void cGwsLibraryOs::setSurfaceTitle(GwsSurfaceId, const cString&)
+void cGwsLibraryOs::setSurfaceTitle(GwsSurfaceId surface, const cString& title)
 {
+    GWS_IMAGE_FORWARD(setSurfaceTitle(surface, title));
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
-void cGwsLibraryOs::setSurfaceRect(GwsSurfaceId, int32, int32, uint32, uint32)
+void cGwsLibraryOs::setSurfaceRect(GwsSurfaceId surface, int32 x, int32 y, uint32 width, uint32 height)
 {
+    GWS_IMAGE_FORWARD(setSurfaceRect(surface, x, y, width, height));
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
-void cGwsLibraryOs::getSurfaceRect(GwsSurfaceId, int32&, int32&, uint32&, uint32&)
+void cGwsLibraryOs::getSurfaceRect(GwsSurfaceId surface, int32& x, int32& y, uint32& width, uint32& height)
 {
+    GWS_IMAGE_FORWARD(getSurfaceRect(surface, x, y, width, height));
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
-void cGwsLibraryOs::raiseSurface(GwsSurfaceId)
+void cGwsLibraryOs::raiseSurface(GwsSurfaceId surface)
 {
+    GWS_IMAGE_FORWARD(raiseSurface(surface));
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
-void cGwsLibraryOs::focusSurface(GwsSurfaceId)
+void cGwsLibraryOs::focusSurface(GwsSurfaceId surface)
 {
+    GWS_IMAGE_FORWARD(focusSurface(surface));
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
-uint64 cGwsLibraryOs::getSurfaceNativeHandle(GwsSurfaceId)
+uint64 cGwsLibraryOs::getSurfaceNativeHandle(GwsSurfaceId surface)
 {
+    GWS_IMAGE_FORWARD(getSurfaceNativeHandle(surface));
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
-void cGwsLibraryOs::getScreenSize(uint32&, uint32&)
+void cGwsLibraryOs::getScreenSize(uint32& width, uint32& height)
 {
+    GWS_IMAGE_FORWARD(getScreenSize(width, height));
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
-void cGwsLibraryOs::queryPointer(int32&, int32&, uint32&, uint32&)
+void cGwsLibraryOs::queryPointer(int32& rootX, int32& rootY, uint32& buttons, uint32& modifiers)
 {
+    GWS_IMAGE_FORWARD(queryPointer(rootX, rootY, buttons, modifiers));
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
-void cGwsLibraryOs::putSurfacePixels(GwsSurfaceId, const uint8*, uint32, int32, int32, uint32, uint32)
+void cGwsLibraryOs::putSurfacePixels(GwsSurfaceId surface, const uint8* bits, uint32 bytesPerLine, int32 x, int32 y, uint32 width, uint32 height)
 {
+    GWS_IMAGE_FORWARD(putSurfacePixels(surface, bits, bytesPerLine, x, y, width, height));
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
-void cGwsLibraryOs::setSurfaceSizeLimits(GwsSurfaceId, uint32, uint32, uint32, uint32)
+void cGwsLibraryOs::setSurfaceSizeLimits(GwsSurfaceId surface, uint32 minWidth, uint32 minHeight, uint32 maxWidth, uint32 maxHeight)
 {
+    GWS_IMAGE_FORWARD(setSurfaceSizeLimits(surface, minWidth, minHeight, maxWidth, maxHeight));
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
-void cGwsLibraryOs::setSurfaceIcon(GwsSurfaceId, const uint32*, uint32, uint32)
+void cGwsLibraryOs::setSurfaceIcon(GwsSurfaceId surface, const uint32* argb, uint32 width, uint32 height)
 {
+    GWS_IMAGE_FORWARD(setSurfaceIcon(surface, argb, width, height));
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
-void cGwsLibraryOs::lowerSurface(GwsSurfaceId)
+void cGwsLibraryOs::lowerSurface(GwsSurfaceId surface)
 {
+    GWS_IMAGE_FORWARD(lowerSurface(surface));
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
-void cGwsLibraryOs::setSurfaceTransientFor(GwsSurfaceId, GwsSurfaceId)
+void cGwsLibraryOs::setSurfaceTransientFor(GwsSurfaceId surface, GwsSurfaceId owner)
 {
+    GWS_IMAGE_FORWARD(setSurfaceTransientFor(surface, owner));
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
-bool cGwsLibraryOs::grabInput(GwsSurfaceId)
+bool cGwsLibraryOs::grabInput(GwsSurfaceId surface)
 {
+    GWS_IMAGE_FORWARD(grabInput(surface));
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
 void cGwsLibraryOs::ungrabInput()
 {
+    GWS_IMAGE_FORWARD(ungrabInput());
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }

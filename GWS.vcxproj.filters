@@ -146,6 +146,24 @@
     <ClCompile Include="$(GWS_PATH)\Source\GWS\keysym.cpp">
       <Filter>Source Files\GWS</Filter>
     </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\imageBackend.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\imageBackendSurfaces.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\imageBackendCompose.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\imageBackendInput.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\script.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\scriptRunner.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
     <ClCompile Include="$(GWS_PATH)\Source\GWS\imageSurface.cpp">
       <Filter>Source Files\GWS</Filter>
     </ClCompile>
@@ -316,11 +334,20 @@
     <ClInclude Include="$(GWS_PATH)\Include\GWS\keysym.h">
       <Filter>Header Files\GWS</Filter>
     </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\imageBackend.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
     <ClInclude Include="$(GWS_PATH)\Include\GWS\imageSurface.h">
       <Filter>Header Files\GWS</Filter>
     </ClInclude>
     <ClInclude Include="$(GWS_PATH)\Include\GWS\library.h">
       <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\script.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Source\GWS\imageBackendState.h">
+      <Filter>Source Files\GWS</Filter>
     </ClInclude>
     <ClInclude Include="$(GWS_PATH)\Include\GWS\libraryOs.h">
       <Filter>Header Files\GWS</Filter>

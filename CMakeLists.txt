@@ -118,6 +118,12 @@ list(APPEND GWS_LIB_FILES
 	Source/GWS/gwsdef.cpp
 	Source/GWS/keycode.cpp
 	Source/GWS/keysym.cpp
+	Source/GWS/imageBackend.cpp
+	Source/GWS/imageBackendSurfaces.cpp
+	Source/GWS/imageBackendCompose.cpp
+	Source/GWS/imageBackendInput.cpp
+	Source/GWS/script.cpp
+	Source/GWS/scriptRunner.cpp
 	Source/GWS/imageSurface.cpp
 	Source/GWS/library.cpp
 	Source/GWS/listbox.cpp

@@ -358,6 +358,11 @@ bool cGwsLibraryOs::quitRequested()
     return g_quitRequested;
 }
 
+cGwsClock* cGwsLibraryOs::getClock()
+{
+    return g_clock;
+}
+
 void cGwsLibraryOs::setApplicationMode(bool on)
 {
     g_applicationMode = on;

@@ -84,6 +84,10 @@ public:
     static bool quitRequested();
     static void setApplicationMode(bool on);
 
+    // The clock installed with cGwsLibrary::setClock() (NULL: the host clock). The image backend
+    // installs its virtual clock in open() only when the program did not install one.
+    static cGwsClock* getClock();
+
     // Monotonic host clock in milliseconds (implemented once in library.cpp, the default
     // clock of cGwsLibrary::nowMs()).
     static uint64 hostNowMs();

@@ -60,6 +60,7 @@
 #include "GWS/application.h"
 #include "GWS/library.h"
 #include "GWS/libraryOs.h"
+#include "GWS/imageBackend.h"
 #include "GWS/wnd.h"
 #include "GWS/keycode.h"
 #include "Vision/image/image.h"
@@ -968,6 +969,7 @@ static void x11WaitForActivity(Display* display, uint32 blockMs)
 
 uint32 cGwsLibraryOs::pump(uint32 blockMs)
 {
+    GWS_IMAGE_FORWARD(pump(blockMs));
     cX11Display& d = x11GetDisplay();
     Display* display = d.m_display;
 
@@ -992,6 +994,7 @@ uint32 cGwsLibraryOs::pump(uint32 blockMs)
 
 bool cGwsLibraryOs::hasPending()
 {
+    GWS_IMAGE_FORWARD(hasPending());
     if (!x11IsDisplayOpen())
         return false;
     if (XPending(x11GetDisplay().m_display) > 0)
@@ -1002,6 +1005,7 @@ bool cGwsLibraryOs::hasPending()
 
 bool cGwsLibraryOs::getNextTimerDue(uint64& dueMs)
 {
+    GWS_IMAGE_FORWARD(getNextTimerDue(dueMs));
     return x11NextTimerDue(dueMs);
 }
 

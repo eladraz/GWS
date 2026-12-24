@@ -77,6 +77,11 @@ on Linux by default.
 
 ### Backend selection
 
+At run time, the environment variable `GWS_BACKEND=image` (with an optional `GWS_IMAGE_SIZE=WIDTHxHEIGHT`) selects
+the headless image backend of library mode (`GWS/imageBackend.h`, `GWS/script.h`): no window system is
+needed, the screen is an in-memory raster and `snapshot()` writes it as a BMP. This is unrelated to the build option
+of the same name above.
+
 `GWS_BACKEND` chooses the window-system backend: `Win32` (Windows default), `Cocoa` (macOS default) or `X11`
 (Linux default). The GWS build writes the chosen backend into `out/lib/GWSConfig.cmake`, and the Examples and
 tests projects read it, so they always match the library. On macOS, `-DGWS_BACKEND=X11` builds the X11 backend

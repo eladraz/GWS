@@ -51,6 +51,7 @@
 #include "GWS/application.h"
 #include "GWS/library.h"
 #include "GWS/libraryOs.h"
+#include "GWS/imageBackend.h"
 
 /*
  * The singleton of the application class. Used at the message loop and the main
@@ -95,6 +96,12 @@ bool cApplication::initialize(int argc, const char** argv)
     // Opens the connection (or joins the one of this process). The application
     // owns it from now on: cGwsLibrary::shutdown() keeps it open.
     cGwsLibrary::init();
+    // The classic mode draws through the window system: the image backend cannot host it
+    if (cGwsImageBackend::isActive())
+    {
+        cGwsLibrary::shutdown();
+        XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+    }
     cGwsLibraryOs::setApplicationMode(true);
     m_libraryMode = true;
 
