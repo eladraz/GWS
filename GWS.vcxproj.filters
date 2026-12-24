@@ -173,6 +173,9 @@
     <ClCompile Include="$(GWS_PATH)\Source\GWS\library.cpp">
       <Filter>Source Files\GWS</Filter>
     </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\cursor.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
     <ClCompile Include="$(GWS_PATH)\Source\GWS\listbox.cpp">
       <Filter>Source Files\GWS</Filter>
     </ClCompile>
@@ -347,6 +350,9 @@
       <Filter>Header Files\GWS</Filter>
     </ClInclude>
     <ClInclude Include="$(GWS_PATH)\Include\GWS\library.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\cursor.h">
       <Filter>Header Files\GWS</Filter>
     </ClInclude>
     <ClInclude Include="$(GWS_PATH)\Include\GWS\script.h">

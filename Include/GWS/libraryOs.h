@@ -167,6 +167,14 @@ public:
     static void setSurfaceIcon(GwsSurfaceId surface, const uint32* argb,
                                uint32 width, uint32 height);
 
+    // Cursors. 'cursor' handles are the backend's own ids; the portable code validates
+    // them and tracks which are live. destroyCursor() also resets the surfaces that show the cursor.
+    static GwsCursor createStandardCursor(GwsStandardCursor kind);
+    static GwsCursor createCursorFromBits(const cGwsCursorBits& bits);
+    static void destroyCursor(GwsCursor cursor);
+    static void setSurfaceCursor(GwsSurfaceId surface, GwsCursor cursor);
+    static GwsCursor getSurfaceCursor(GwsSurfaceId surface);
+
     // Screen and pointer.
     static void getScreenSize(uint32& width, uint32& height);
     static void queryPointer(int32& rootX, int32& rootY,

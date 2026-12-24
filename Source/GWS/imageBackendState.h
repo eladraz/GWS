@@ -59,7 +59,7 @@ struct cGwsImageSurface
     cGwsImageSurface() :
         id(GWS_NO_SURFACE), raster(NULL), x(0), y(0), visible(false), popup(false),
         transientFor(GWS_NO_SURFACE), minWidth(0), minHeight(0), maxWidth(0), maxHeight(0),
-        iconWidth(0), iconHeight(0) {}
+        iconWidth(0), iconHeight(0), cursor(GWS_NO_CURSOR) {}
 
     GwsSurfaceId id;
     // Owned; its size is the client size
@@ -78,6 +78,8 @@ struct cGwsImageSurface
     uint32 maxHeight;
     uint32 iconWidth;
     uint32 iconHeight;
+    // The cursor shown over the surface, GWS_NO_CURSOR: the default. Stored only, never drawn.
+    GwsCursor cursor;
 };
 
 // All live surfaces, bottom to top within each layer (normal surfaces, then popups are told apart by 'popup')

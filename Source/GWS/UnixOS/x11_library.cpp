@@ -53,6 +53,7 @@
 #include "GWS/libraryOs.h"
 #include "GWS/imageBackend.h"
 #include "GWS/keysym.h"
+#include <X11/cursorfont.h>
 
 #include <unistd.h>
 #include <fcntl.h>
@@ -76,6 +77,8 @@ struct x11Surface
     int32        m_exposeTop;
     int32        m_exposeRight;
     int32        m_exposeBottom;
+    // The cursor set with setSurfaceCursor; None: the default cursor
+    Cursor       m_cursor;
 };
 
 // Never freed, like the other registries of the backend
@@ -578,6 +581,7 @@ static x11Surface* x11RawState(Window window)
     entry.m_exposeTop = 0;
     entry.m_exposeRight = 0;
     entry.m_exposeBottom = 0;
+    entry.m_cursor = None;
     XWindowAttributes attributes;
     cX11Display& d = x11GetDisplay();
     if (XGetWindowAttributes(d.m_display, window, &attributes))
@@ -858,6 +862,7 @@ void cGwsLibraryOs::createSurface(GwsSurfaceId surface, const cGwsSurfaceParams&
     entry.m_exposeTop = 0;
     entry.m_exposeRight = 0;
     entry.m_exposeBottom = 0;
+    entry.m_cursor = None;
     x11SurfaceTable().append(entry);
 
     if (params.flags & GWS_SURFACE_VISIBLE)
@@ -1164,4 +1169,130 @@ void cGwsLibraryOs::setSurfaceIcon(GwsSurfaceId surface, const uint32* argb,
                     PropModeReplace, (const unsigned char*)data.getBuffer(),
                     (int)(count + 2));
     XFlush(d.m_display);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+// Cursors. Standard cursors are glyphs of the X11 core cursor font; custom cursors are
+// 2 colour pixmap cursors (black and white) made from cGwsCursorBits.
+
+GwsCursor cGwsLibraryOs::createStandardCursor(GwsStandardCursor kind)
+{
+    GWS_IMAGE_FORWARD(createStandardCursor(kind));
+    // Approximations where the core font has no glyph: NO is XC_X_cursor, APPSTARTING is XC_watch
+    unsigned int glyph = 0;
+    switch (kind)
+    {
+    case GWS_CURSOR_ARROW:       glyph = XC_left_ptr; break;
+    case GWS_CURSOR_IBEAM:       glyph = XC_xterm; break;
+    case GWS_CURSOR_WAIT:        glyph = XC_watch; break;
+    case GWS_CURSOR_CROSS:       glyph = XC_crosshair; break;
+    case GWS_CURSOR_UPARROW:     glyph = XC_center_ptr; break;
+    case GWS_CURSOR_SIZENWSE:    glyph = XC_bottom_right_corner; break;
+    case GWS_CURSOR_SIZENESW:    glyph = XC_bottom_left_corner; break;
+    case GWS_CURSOR_SIZEWE:      glyph = XC_sb_h_double_arrow; break;
+    case GWS_CURSOR_SIZENS:      glyph = XC_sb_v_double_arrow; break;
+    case GWS_CURSOR_SIZEALL:     glyph = XC_fleur; break;
+    case GWS_CURSOR_NO:          glyph = XC_X_cursor; break;
+    case GWS_CURSOR_HAND:        glyph = XC_hand2; break;
+    case GWS_CURSOR_APPSTARTING: glyph = XC_watch; break;
+    case GWS_CURSOR_HELP:        glyph = XC_question_arrow; break;
+    default:
+        XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+    }
+    cX11Display& d = x11GetDisplay();
+    Cursor cursor = XCreateFontCursor(d.m_display, glyph);
+    if (cursor == None)
+        XSTL_THROW(cGwsException, GWS_ERROR_DISPLAY);
+    return (GwsCursor)cursor;
+}
+
+GwsCursor cGwsLibraryOs::createCursorFromBits(const cGwsCursorBits& bits)
+{
+    GWS_IMAGE_FORWARD(createCursorFromBits(bits));
+    cX11Display& d = x11GetDisplay();
+
+    // The server limits the cursor size (32x32 is always accepted, larger ones may not be)
+    unsigned int bestWidth = 0;
+    unsigned int bestHeight = 0;
+    XQueryBestCursor(d.m_display, d.m_root, bits.width, bits.height, &bestWidth, &bestHeight);
+    if ((bits.width > bestWidth) || (bits.height > bestHeight))
+        XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+
+    // XCreateBitmapFromData reads the rows LSB first, which is the layout of cGwsCursorBits
+    Pixmap source = XCreateBitmapFromData(d.m_display, d.m_root,
+                                          (const char*)bits.source.getBuffer(),
+                                          bits.width, bits.height);
+    Pixmap mask = XCreateBitmapFromData(d.m_display, d.m_root,
+                                        (const char*)bits.mask.getBuffer(),
+                                        bits.width, bits.height);
+    if ((source == None) || (mask == None))
+    {
+        if (source != None)
+            XFreePixmap(d.m_display, source);
+        if (mask != None)
+            XFreePixmap(d.m_display, mask);
+        XSTL_THROW(cGwsException, GWS_ERROR_DISPLAY);
+    }
+
+    // Source bit 1 is the foreground (white), bit 0 the background (black)
+    XColor white;
+    XColor black;
+    white.pixel = 0;
+    black.pixel = 0;
+    black.red = black.green = black.blue = 0;
+    white.red = white.green = white.blue = 0xFFFF;
+    white.flags = DoRed | DoGreen | DoBlue;
+    black.flags = DoRed | DoGreen | DoBlue;
+    Cursor cursor = XCreatePixmapCursor(d.m_display, source, mask, &white, &black,
+                                        bits.hotX, bits.hotY);
+    XFreePixmap(d.m_display, source);
+    XFreePixmap(d.m_display, mask);
+    if (cursor == None)
+        XSTL_THROW(cGwsException, GWS_ERROR_DISPLAY);
+    return (GwsCursor)cursor;
+}
+
+void cGwsLibraryOs::destroyCursor(GwsCursor cursor)
+{
+    GWS_IMAGE_FORWARD(destroyCursor(cursor));
+    cX11Display& d = x11GetDisplay();
+    // A window that shows the cursor goes back to its default one (the server does the same)
+    if (g_x11Surfaces != NULL)
+    {
+        cArray<x11Surface>& table = *g_x11Surfaces;
+        for (uint32 i = 0; i < table.getSize(); i++)
+        {
+            if (table[i].m_cursor == (Cursor)cursor)
+            {
+                XUndefineCursor(d.m_display, table[i].m_window);
+                table[i].m_cursor = None;
+            }
+        }
+    }
+    XFreeCursor(d.m_display, (Cursor)cursor);
+    XFlush(d.m_display);
+}
+
+void cGwsLibraryOs::setSurfaceCursor(GwsSurfaceId surface, GwsCursor cursor)
+{
+    GWS_IMAGE_FORWARD(setSurfaceCursor(surface, cursor));
+    x11Surface* entry = x11FindSurface(surface);
+    if (entry == NULL)
+        XSTL_THROW(cGwsException, GWS_ERROR_BAD_SURFACE);
+    cX11Display& d = x11GetDisplay();
+    if (cursor == GWS_NO_CURSOR)
+        XUndefineCursor(d.m_display, entry->m_window);
+    else
+        XDefineCursor(d.m_display, entry->m_window, (Cursor)cursor);
+    entry->m_cursor = (Cursor)cursor;
+    XFlush(d.m_display);
+}
+
+GwsCursor cGwsLibraryOs::getSurfaceCursor(GwsSurfaceId surface)
+{
+    GWS_IMAGE_FORWARD(getSurfaceCursor(surface));
+    x11Surface* entry = x11FindSurface(surface);
+    if (entry == NULL)
+        XSTL_THROW(cGwsException, GWS_ERROR_BAD_SURFACE);
+    return (GwsCursor)entry->m_cursor;
 }

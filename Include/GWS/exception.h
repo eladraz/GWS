@@ -57,6 +57,8 @@
 // Image backend and input scripts
 #define GWS_ERROR_SCRIPT           (7 + GWS_EXCEPTION_BASE)
 #define GWS_ERROR_IMAGE_IDLE       (8 + GWS_EXCEPTION_BASE)
+// Cursors: an unknown cursor handle, or an image that cannot be a cursor
+#define GWS_ERROR_BAD_CURSOR       (9 + GWS_EXCEPTION_BASE)
 
 /*
  * class cGwsException

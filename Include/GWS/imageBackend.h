@@ -62,6 +62,7 @@
 #include "Vision/raster/rasterSurface.h"
 #include "GWS/event.h"
 #include "GWS/library.h"
+#include "GWS/cursor.h"
 
 // The initial value of the virtual clock (ms): never 0 because an event with timeMs 0 means "unset".
 #define GWS_IMAGE_CLOCK_START  (1000)
@@ -229,6 +230,12 @@ public:
     static void getScreenSize(uint32& width, uint32& height);
     static void queryPointer(int32& rootX, int32& rootY,
                              uint32& buttons, uint32& modifiers);
+    // Cursors: the handles are counted here; the cursor of a surface is only stored (no drawing)
+    static GwsCursor createStandardCursor(GwsStandardCursor kind);
+    static GwsCursor createCursorFromBits(const cGwsCursorBits& bits);
+    static void destroyCursor(GwsCursor cursor);
+    static void setSurfaceCursor(GwsSurfaceId surface, GwsCursor cursor);
+    static GwsCursor getSurfaceCursor(GwsSurfaceId surface);
 
     ////////////////////////////////////////////////////////////////////////
     // Inspection and composition (all throw GWS_ERROR_NOT_INITIALIZED when the backend is not active)

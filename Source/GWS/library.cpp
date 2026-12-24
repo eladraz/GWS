@@ -105,6 +105,28 @@ static cArray<GwsSurfaceId>& surfaceArray()
     return *g_surfaces;
 }
 
+// The live cursor handles, created by cGwsLibrary and freed by destroyCursor() or shutdown()
+static cArray<GwsCursor>*            g_cursors = NULL;
+
+static cArray<GwsCursor>& cursorArray()
+{
+    if (g_cursors == NULL)
+        g_cursors = new cArray<GwsCursor>();
+    return *g_cursors;
+}
+
+static bool isLiveCursor(GwsCursor cursor)
+{
+    if ((g_cursors == NULL) || (cursor == GWS_NO_CURSOR))
+        return false;
+    for (uint32 i = 0; i < g_cursors->getSize(); i++)
+    {
+        if ((*g_cursors)[i] == cursor)
+            return true;
+    }
+    return false;
+}
+
 static cArray<GwsSurfaceId>& disabledArray()
 {
     if (g_disabled == NULL)
@@ -432,6 +454,22 @@ void cGwsLibrary::shutdown()
         timerArray().changeSize(0);
         queueArray().changeSize(0);
         g_queueHead = 0;
+        // Cursors are freed while the connection is still open (a surface reset to its default cursor)
+        if (g_cursors != NULL)
+        {
+            for (uint32 i = 0; i < g_cursors->getSize(); i++)
+            {
+                XSTL_TRY
+                {
+                    cGwsLibraryOs::destroyCursor((*g_cursors)[i]);
+                }
+                XSTL_CATCH_ALL
+                {
+                    TRACE(GWS_TRACE_LEVEL, XSTL_STRING("cGwsLibrary::shutdown: destroyCursor failed"));
+                }
+            }
+            g_cursors->changeSize(0);
+        }
 
         g_initialized = false;
         // The backend state of a cApplication stays until cApplication::shutdown()
@@ -883,4 +921,74 @@ void cGwsLibrary::queryPointer(int32& rootX, int32& rootY,
 {
     requireInitialized();
     cGwsLibraryOs::queryPointer(rootX, rootY, buttons, modifiers);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+// cGwsLibrary: cursors
+
+GwsCursor cGwsLibrary::createStandardCursor(GwsStandardCursor kind)
+{
+    requireInitialized();
+    GwsCursor cursor = GWS_NO_CURSOR;
+    if (kind == GWS_CURSOR_HIDDEN)
+    {
+        // A 1x1 cursor with an empty mask: invisible on every backend
+        cGwsCursorBits bits;
+        bits.width = 1;
+        bits.height = 1;
+        bits.source.changeSize(1);
+        bits.source[0] = 0;
+        bits.mask.changeSize(1);
+        bits.mask[0] = 0;
+        cursor = cGwsLibraryOs::createCursorFromBits(bits);
+    }
+    else
+    {
+        cursor = cGwsLibraryOs::createStandardCursor(kind);
+    }
+    cursorArray().append(cursor);
+    return cursor;
+}
+
+GwsCursor cGwsLibrary::createCursorFromImage(const cRasterSurface& andMask, const cRasterSurface& xorImage,
+                                             uint32 hotX, uint32 hotY)
+{
+    requireInitialized();
+    cGwsCursorBits bits;
+    cGwsCursorBits::fromImage(andMask, xorImage, hotX, hotY, bits);
+    GwsCursor cursor = cGwsLibraryOs::createCursorFromBits(bits);
+    cursorArray().append(cursor);
+    return cursor;
+}
+
+void cGwsLibrary::destroyCursor(GwsCursor cursor)
+{
+    requireInitialized();
+    if (!isLiveCursor(cursor))
+        XSTL_THROW(cGwsException, GWS_ERROR_BAD_CURSOR);
+    cGwsLibraryOs::destroyCursor(cursor);
+    cArray<GwsCursor>& cursors = cursorArray();
+    for (uint32 i = 0; i < cursors.getSize(); i++)
+    {
+        if (cursors[i] == cursor)
+        {
+            cursors[i] = cursors[cursors.getSize() - 1];
+            cursors.changeSize(cursors.getSize() - 1);
+            break;
+        }
+    }
+}
+
+void cGwsLibrary::setSurfaceCursor(GwsSurfaceId surface, GwsCursor cursor)
+{
+    requireSurface(surface);
+    if ((cursor != GWS_NO_CURSOR) && !isLiveCursor(cursor))
+        XSTL_THROW(cGwsException, GWS_ERROR_BAD_CURSOR);
+    cGwsLibraryOs::setSurfaceCursor(surface, cursor);
+}
+
+GwsCursor cGwsLibrary::getSurfaceCursor(GwsSurfaceId surface)
+{
+    requireSurface(surface);
+    return cGwsLibraryOs::getSurfaceCursor(surface);
 }

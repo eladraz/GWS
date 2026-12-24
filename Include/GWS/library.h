@@ -66,6 +66,7 @@
 #include "xStl/types.h"
 #include "xStl/data/string.h"
 #include "GWS/event.h"
+#include "GWS/cursor.h"
 
 /*
  * The value of the timeout argument of the pump that means "no limit".
@@ -488,6 +489,35 @@ public:
      */
     static void queryPointer(int32& rootX, int32& rootY,
                              uint32& buttons, uint32& modifiers);
+
+    ////////////////////////////////////////////////////////////////////////
+    // Cursors (see GWS/cursor.h)
+
+    /*
+     * A standard cursor (GwsStandardCursor). GWS_CURSOR_HIDDEN is invisible. Throws GWS_ERROR_UNSUPPORTED
+     * for a kind the backend does not know. The cursor lives until destroyCursor() or shutdown().
+     */
+    static GwsCursor createStandardCursor(GwsStandardCursor kind);
+
+    /*
+     * A custom cursor from a Win32 style AND/XOR pair (same size, see cGwsCursorBits::fromImage for the
+     * pixel rules) and a hotspot inside the image. Throws GWS_ERROR_BAD_CURSOR for a bad pair and
+     * GWS_ERROR_UNSUPPORTED when the image is larger than the server's largest cursor.
+     */
+    static GwsCursor createCursorFromImage(const cRasterSurface& andMask, const cRasterSurface& xorImage,
+                                           uint32 hotX, uint32 hotY);
+
+    // Free a cursor. A surface that shows it returns to its default cursor. Throws GWS_ERROR_BAD_CURSOR.
+    static void destroyCursor(GwsCursor cursor);
+
+    /*
+     * The cursor a surface shows while the pointer is over its client area; GWS_NO_CURSOR selects the
+     * default. Throws GWS_ERROR_BAD_SURFACE or GWS_ERROR_BAD_CURSOR.
+     */
+    static void setSurfaceCursor(GwsSurfaceId surface, GwsCursor cursor);
+
+    // The cursor set on a surface (GWS_NO_CURSOR: the default). Throws GWS_ERROR_BAD_SURFACE.
+    static GwsCursor getSurfaceCursor(GwsSurfaceId surface);
 
 private:
     // Static class only.

@@ -368,3 +368,44 @@ uint32 cGwsImageBackend::getStackingOrder(GwsSurfaceId* ids, uint32 capacity, bo
     }
     return count;
 }
+
+/////////////////////////////////////////////////////////////////////////////
+// cGwsImageBackend: cursors. Nothing is drawn: a surface stores its cursor handle, which
+// queries return. Handles are counted from 1 for the life of the process (never reused).
+
+static GwsCursor g_imageLastCursor = GWS_NO_CURSOR;
+
+GwsCursor cGwsImageBackend::createStandardCursor(GwsStandardCursor kind)
+{
+    if ((uint32)kind > (uint32)GWS_CURSOR_HIDDEN)
+        XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+    return ++g_imageLastCursor;
+}
+
+GwsCursor cGwsImageBackend::createCursorFromBits(const cGwsCursorBits& bits)
+{
+    if ((bits.width == 0) || (bits.height == 0))
+        XSTL_THROW(cGwsException, GWS_ERROR_BAD_CURSOR);
+    return ++g_imageLastCursor;
+}
+
+void cGwsImageBackend::destroyCursor(GwsCursor cursor)
+{
+    // A surface that shows the cursor goes back to the default one
+    cArray<cGwsImageSurface*>& stack = imageStack();
+    for (uint32 i = 0; i < stack.getSize(); i++)
+    {
+        if (stack[i]->cursor == cursor)
+            stack[i]->cursor = GWS_NO_CURSOR;
+    }
+}
+
+void cGwsImageBackend::setSurfaceCursor(GwsSurfaceId surface, GwsCursor cursor)
+{
+    imageRequire(surface)->cursor = cursor;
+}
+
+GwsCursor cGwsImageBackend::getSurfaceCursor(GwsSurfaceId surface)
+{
+    return imageRequire(surface)->cursor;
+}

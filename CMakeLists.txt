@@ -127,6 +127,7 @@ list(APPEND GWS_LIB_FILES
 	Source/GWS/imageSurface.cpp
 	Source/GWS/imageFont.cpp
 	Source/GWS/library.cpp
+	Source/GWS/cursor.cpp
 	Source/GWS/listbox.cpp
 	Source/GWS/pixmap.cpp
 	Source/GWS/point.cpp

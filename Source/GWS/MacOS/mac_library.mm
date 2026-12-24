@@ -172,6 +172,36 @@ void cGwsLibraryOs::queryPointer(int32& rootX, int32& rootY, uint32& buttons, ui
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
 
+GwsCursor cGwsLibraryOs::createStandardCursor(GwsStandardCursor kind)
+{
+    GWS_IMAGE_FORWARD(createStandardCursor(kind));
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+GwsCursor cGwsLibraryOs::createCursorFromBits(const cGwsCursorBits& bits)
+{
+    GWS_IMAGE_FORWARD(createCursorFromBits(bits));
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+void cGwsLibraryOs::destroyCursor(GwsCursor cursor)
+{
+    GWS_IMAGE_FORWARD(destroyCursor(cursor));
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+void cGwsLibraryOs::setSurfaceCursor(GwsSurfaceId surface, GwsCursor cursor)
+{
+    GWS_IMAGE_FORWARD(setSurfaceCursor(surface, cursor));
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+GwsCursor cGwsLibraryOs::getSurfaceCursor(GwsSurfaceId surface)
+{
+    GWS_IMAGE_FORWARD(getSurfaceCursor(surface));
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
 void cGwsLibraryOs::putSurfacePixels(GwsSurfaceId surface, const uint8* bits, uint32 bytesPerLine, int32 x, int32 y, uint32 width, uint32 height)
 {
     GWS_IMAGE_FORWARD(putSurfacePixels(surface, bits, bytesPerLine, x, y, width, height));

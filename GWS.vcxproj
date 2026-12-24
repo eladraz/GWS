@@ -201,6 +201,7 @@
     <ClCompile Include="$(GWS_PATH)\Source\GWS\imageSurface.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\imageFont.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\library.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\cursor.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\listbox.cpp" />
     <!-- menu.cpp is unfinished and is not built yet. -->
     <ClCompile Include="$(GWS_PATH)\Source\GWS\menu.cpp">
@@ -264,6 +265,7 @@
     <ClInclude Include="$(GWS_PATH)\Include\GWS\imageSurface.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\imageFont.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\library.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\cursor.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\libraryOs.h" />
     <ClInclude Include="$(GWS_PATH)\Source\GWS\imageBackendState.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\script.h" />

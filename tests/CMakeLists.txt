@@ -131,6 +131,8 @@ enable_testing()
 set(GWS_TEST_SOURCES
 	tests.cpp
 	test_color.cpp
+	test_cursor.cpp
+	test_cursorImage.cpp
 	test_font.cpp
 	test_imageFont.cpp
 	test_imageBackend.cpp
@@ -143,6 +145,7 @@ if(GWS_BACKEND STREQUAL "X11")
 	list(APPEND GWS_TEST_SOURCES test_library.cpp)
 	list(APPEND GWS_TEST_SOURCES test_imageSurface.cpp)
 	list(APPEND GWS_TEST_SOURCES test_popup.cpp)
+	list(APPEND GWS_TEST_SOURCES test_cursorX11.cpp)
 endif()
 add_executable(gws_tests ${GWS_TEST_SOURCES})
 target_link_libraries(gws_tests ${GWS_LIB} ${VISION_LIB} ${XSTL_LIB} ${CMAKE_THREAD_LIBS_INIT} ${GWS_PLATFORM_LIBS})
