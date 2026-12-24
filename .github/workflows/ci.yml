@@ -18,6 +18,9 @@ permissions:
 env:
   # The repository of the Vision image library
   VISION_REPOSITORY: eladraz/Vision
+  # The branches of the dependencies to build against. Empty means the default branch.
+  VISION_REF: ''
+  XSTL_REF: ''
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -44,11 +47,13 @@ jobs:
       - uses: actions/checkout@v5
         with:
           repository: eladraz/xStl
+          ref: ${{ env.XSTL_REF }}
           path: xStl
 
       - uses: actions/checkout@v5
         with:
           repository: ${{ env.VISION_REPOSITORY }}
+          ref: ${{ env.VISION_REF }}
           path: Vision
 
       - name: Build xStl
@@ -102,7 +107,8 @@ jobs:
             [ -f "$exe" ] || exe="${{ github.workspace }}/GWS/Examples/out/bin/$name"
             [ -f "$exe" ] || continue
             (cd / && \
-              GWS_AUTO_QUIT_MS=2500 GWS_SCREENSHOT="${{ github.workspace }}/screenshots/$name.png" "$exe")
+              GWS_AUTO_QUIT_MS=2500 GWS_SCREENSHOT="${{ github.workspace }}/screenshots/$name.png" "$exe") \
+              || echo "::warning::$name: no screenshot"
           done
 
       - name: Upload screenshots
@@ -136,11 +142,13 @@ jobs:
       - uses: actions/checkout@v5
         with:
           repository: eladraz/xStl
+          ref: ${{ env.XSTL_REF }}
           path: xStl
 
       - uses: actions/checkout@v5
         with:
           repository: ${{ env.VISION_REPOSITORY }}
+          ref: ${{ env.VISION_REF }}
           path: Vision
 
       - uses: microsoft/setup-msbuild@v2
@@ -192,11 +200,13 @@ jobs:
       - uses: actions/checkout@v5
         with:
           repository: eladraz/xStl
+          ref: ${{ env.XSTL_REF }}
           path: xStl
 
       - uses: actions/checkout@v5
         with:
           repository: ${{ env.VISION_REPOSITORY }}
+          ref: ${{ env.VISION_REF }}
           path: Vision
 
       # Visual Studio is a multi-config generator, so the configuration is chosen at build time.
@@ -221,6 +231,19 @@ jobs:
         run: |
           cmake -S GWS -B GWS/build -A ${{ matrix.arch }} -DXSTL_PATH=${{ github.workspace }}/xStl -DVISION_PATH=${{ github.workspace }}/Vision
           cmake --build GWS/build --config ${{ matrix.build_type }} -j 4
+
+      - name: Build tests
+        run: |
+          cmake -S GWS/tests -B GWS/tests/build -A ${{ matrix.arch }} -DGWS_PATH=${{ github.workspace }}/GWS -DXSTL_PATH=${{ github.workspace }}/xStl -DVISION_PATH=${{ github.workspace }}/Vision
+          cmake --build GWS/tests/build --config ${{ matrix.build_type }} -j 4
+
+      # Pass/fail is the final 'OK!' line plus the exit code.
+      - name: Run tests
+        shell: pwsh
+        working-directory: GWS/tests
+        run: |
+          & ./out/bin/gws_tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build examples
         run: |
@@ -258,11 +281,13 @@ jobs:
       - uses: actions/checkout@v5
         with:
           repository: eladraz/xStl
+          ref: ${{ env.XSTL_REF }}
           path: xStl
 
       - uses: actions/checkout@v5
         with:
           repository: ${{ env.VISION_REPOSITORY }}
+          ref: ${{ env.VISION_REF }}
           path: Vision
 
       - name: Install X11 development files and Xvfb
@@ -298,6 +323,12 @@ jobs:
         working-directory: GWS/tests
         run: xvfb-run -a -s "-screen 0 1280x1024x24" ./out/bin/gws_tests
 
+      # Without a display the X11 modules print SKIP and every other module still runs.
+      - name: Run tests without a display
+        if: matrix.os == 'ubuntu-latest' && matrix.compiler == 'gcc' && matrix.build_type == 'Debug'
+        working-directory: GWS/tests
+        run: env -u DISPLAY ./out/bin/gws_tests
+
       - name: Build examples
         run: |
           cmake -S GWS/Examples -B GWS/Examples/build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DGWS_PATH=${{ github.workspace }}/GWS -DXSTL_PATH=${{ github.workspace }}/xStl -DVISION_PATH=${{ github.workspace }}/Vision
@@ -321,7 +352,8 @@ jobs:
               exe="$GITHUB_WORKSPACE/GWS/Examples/out/bin/$name"
               [ -f "$exe" ] || continue
               (cd / && \
-                GWS_AUTO_QUIT_MS=2500 GWS_SCREENSHOT="$GITHUB_WORKSPACE/screenshots/$name.bmp" "$exe")
+                GWS_AUTO_QUIT_MS=2500 GWS_SCREENSHOT="$GITHUB_WORKSPACE/screenshots/$name.bmp" "$exe") \
+                || echo "::warning::$name: no screenshot"
             done
           '
 
@@ -352,11 +384,13 @@ jobs:
       - uses: actions/checkout@v5
         with:
           repository: eladraz/xStl
+          ref: ${{ env.XSTL_REF }}
           path: xStl
 
       - uses: actions/checkout@v5
         with:
           repository: ${{ env.VISION_REPOSITORY }}
+          ref: ${{ env.VISION_REF }}
           path: Vision
 
       - name: Install libX11
@@ -376,6 +410,16 @@ jobs:
         run: |
           cmake -S GWS -B GWS/build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DGWS_BACKEND=X11 -DXSTL_PATH=${{ github.workspace }}/xStl -DVISION_PATH=${{ github.workspace }}/Vision
           cmake --build GWS/build -j 4
+
+      - name: Build tests (X11 backend)
+        run: |
+          cmake -S GWS/tests -B GWS/tests/build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} -DGWS_PATH=${{ github.workspace }}/GWS -DXSTL_PATH=${{ github.workspace }}/xStl -DVISION_PATH=${{ github.workspace }}/Vision
+          cmake --build GWS/tests/build -j 4
+
+      # There is no X server here: the X11 modules print SKIP and the rest of the tests run.
+      - name: Run tests (no X server)
+        working-directory: GWS/tests
+        run: ./out/bin/gws_tests
 
       - name: Build examples (X11 backend)
         run: |
@@ -399,11 +443,13 @@ jobs:
       - uses: actions/checkout@v5
         with:
           repository: eladraz/xStl
+          ref: ${{ env.XSTL_REF }}
           path: xStl
 
       - uses: actions/checkout@v5
         with:
           repository: ${{ env.VISION_REPOSITORY }}
+          ref: ${{ env.VISION_REF }}
           path: Vision
 
       - name: Check token

@@ -12,6 +12,11 @@ set(CMAKE_CXX_STANDARD 11)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/out/bin)
+# Keep the flat out/bin layout with multi-config generators (Visual Studio)
+foreach(_config ${CMAKE_CONFIGURATION_TYPES})
+	string(TOUPPER ${_config} _config)
+	set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_${_config} ${CMAKE_RUNTIME_OUTPUT_DIRECTORY})
+endforeach()
 
 if(CMAKE_CONFIGURATION_TYPES)
 	# Nothing to do
