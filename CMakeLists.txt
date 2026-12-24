@@ -137,6 +137,9 @@ list(APPEND GWS_LIB_FILES
 	Source/GWS/rect.cpp
 	Source/GWS/skin.cpp
 	Source/GWS/skinDC.cpp
+	Source/GWS/skinEdge.cpp
+	Source/GWS/skinEdgeDiag.cpp
+	Source/GWS/skinFrame.cpp
 	Source/GWS/skinPainter.cpp
 	Source/GWS/view.cpp
 	Source/GWS/wnd.cpp
@@ -163,6 +166,7 @@ list(APPEND GWS_LIB_FILES
 	Source/GWS/MotifStyle/motifMetrics.cpp
 	Source/GWS/MotifStyle/motifPalette.cpp
 	Source/GWS/MotifStyle/motifPaintBasic.cpp
+	Source/GWS/MotifStyle/motifPaintFrame.cpp
 	Source/GWS/MotifStyle/motifPaintButtons.cpp
 	Source/GWS/MotifStyle/motifPaintCaption.cpp
 	Source/GWS/MotifStyle/motifPaintScroll.cpp
@@ -177,6 +181,7 @@ list(APPEND GWS_LIB_FILES
 list(APPEND GWS_LIB_FILES
 	Source/GWS/Win95Style/win95Defaults.cpp
 	Source/GWS/Win95Style/win95PaintBasic.cpp
+	Source/GWS/Win95Style/win95PaintFrame.cpp
 	Source/GWS/Win95Style/win95PaintButtons.cpp
 	Source/GWS/Win95Style/win95PaintScroll.cpp
 	Source/GWS/Win95Style/win95PaintCaption.cpp

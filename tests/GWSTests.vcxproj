@@ -170,6 +170,14 @@
     <ClCompile Include="test_point.cpp" />
     <ClCompile Include="test_rect.cpp" />
     <ClCompile Include="test_skinDC.cpp" />
+    <ClCompile Include="test_skinEdge.cpp" />
+    <ClCompile Include="test_skinEdgeDiag.cpp" />
+    <ClCompile Include="test_skinFrame.cpp" />
+    <ClCompile Include="test_skinFrameMotif.cpp" />
+    <ClCompile Include="test_skinFrameMotifGlyph.cpp" />
+    <ClCompile Include="test_skinFrameWin95.cpp" />
+    <ClCompile Include="test_skinFrameWin95Glyph.cpp" />
+    <ClCompile Include="test_skinCaptionButton.cpp" />
     <ClCompile Include="test_skinPainterApi.cpp" />
     <ClCompile Include="test_win95Metrics.cpp" />
     <ClCompile Include="test_win95Palette.cpp" />

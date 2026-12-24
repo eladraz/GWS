@@ -171,6 +171,7 @@
     <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifMetrics.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifPalette.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifPaintBasic.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifPaintFrame.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifPaintButtons.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifPaintCaption.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifPaintScroll.cpp" />
@@ -223,9 +224,13 @@
     <ClCompile Include="$(GWS_PATH)\Source\GWS\rect.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\skin.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\skinDC.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\skinEdge.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\skinFrame.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\skinEdgeDiag.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\skinPainter.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\Win95Style\win95Defaults.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\Win95Style\win95PaintBasic.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\Win95Style\win95PaintFrame.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\Win95Style\win95PaintButtons.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\Win95Style\win95PaintScroll.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\Win95Style\win95PaintCaption.cpp" />
@@ -252,6 +257,7 @@
     <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\skin.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\skinDC.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\skinPainter.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\skinFrame.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\skinPaintTypes.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\Win95Style\win95Paint.h" />
     <ClInclude Include="$(GWS_PATH)\Source\GWS\Win95Style\win95PaintInternal.h" />
@@ -295,6 +301,7 @@
     <ClInclude Include="$(GWS_PATH)\Include\GWS\library.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\cursor.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\libraryOs.h" />
+    <ClInclude Include="$(GWS_PATH)\Source\GWS\skinEdgeInternal.h" />
     <ClInclude Include="$(GWS_PATH)\Source\GWS\imageBackendState.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\script.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\clipboard.h" />

@@ -150,6 +150,14 @@ set(GWS_TEST_SOURCES
 	test_point.cpp
 	test_rect.cpp
 	test_skinDC.cpp
+	test_skinEdge.cpp
+	test_skinEdgeDiag.cpp
+	test_skinFrame.cpp
+	test_skinFrameMotif.cpp
+	test_skinFrameMotifGlyph.cpp
+	test_skinFrameWin95.cpp
+	test_skinFrameWin95Glyph.cpp
+	test_skinCaptionButton.cpp
 	test_skinPainterApi.cpp
 	test_win95Metrics.cpp
 	test_win95PaintBasic.cpp

@@ -91,6 +91,16 @@ public:
     virtual void paintCaption(cSkinDC& dc, const cRasterRect& rect, const cMotifCaption& info) const;
     virtual void layoutCaption(const cRasterRect& rect, const cMotifCaption& info,
                                cMotifCaptionLayout& layout) const;
+
+protected:
+    ////////////////////////////////////////////////////////////////////////
+    // DrawFrameControl hooks: the Win95 look of the parts
+    // (win95PaintFrame.cpp). The shared parts are in skinFrame.cpp.
+    virtual void frameFace(cSkinDC& dc, const cRasterRect& rect, uint32 state, bool scroll) const;
+    virtual void frameCheck(cSkinDC& dc, const cRasterRect& square, uint32 state) const;
+    virtual void frameRadio(cSkinDC& dc, const cRasterRect& square, uint32 state) const;
+    virtual bool frameGlyph(uint32 type, uint32 sub, int32 side, cSkinGlyphMaster& master) const;
+    virtual void frameSizeGrip(cSkinDC& dc, const cRasterRect& rect, bool right) const;
 };
 
 #endif // __TBA_STL_GWS_WIN95_PAINT_H

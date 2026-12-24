@@ -32,6 +32,7 @@
 #include "xStl/types.h"
 #include "GWS/Win95Style/win95Paint.h"
 #include "GWS/Win95Style/win95PaintInternal.h"
+#include "GWS/skinFrame.h"
 
 /*
  * win95PaintBasic.cpp
@@ -44,15 +45,8 @@
 
 void win95Checker(cSkinDC& dc, const cRasterRect& rect, uint32 a, uint32 b)
 {
-    if (rect.right - rect.left < 1 || rect.bottom - rect.top < 1)
-        return;
-    dc.fillRect(rect, b);
-    int32 ox = dc.getOriginX();
-    int32 oy = dc.getOriginY();
-    for (int32 y = rect.top; y < rect.bottom; y++)
-        for (int32 x = rect.left; x < rect.right; x++)
-            if (((x + ox + y + oy) & 1) == 0)
-                dc.setPixel(x, y, a);
+    // The shared, clip-bounded form (skinFrame.h); pixel-identical to the original loop.
+    skinChecker(dc, rect, a, b);
 }
 
 void win95FrameRing(cSkinDC& dc, const cRasterRect& ring, uint32 rgb)

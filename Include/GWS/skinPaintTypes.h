@@ -117,7 +117,7 @@ struct cMotifCaption
     cMotifCaption() : title(NULL), titleCount(0), active(true), hasSysMenu(true), hasMinimize(true),
         hasMaximize(true), hasClose(true), maximized(false), disabledMinimize(false),
         disabledMaximize(false), disabledClose(false), pressed(MOTIF_CAP_NONE), icon(NULL),
-        smallCaption(false) {}
+        smallCaption(false), inButton(false) {}
     const char16* title;
     uint32 titleCount;
     bool active;
@@ -129,6 +129,9 @@ struct cMotifCaption
     // box (NULL: the painter's own); smallCaption: a tool-window caption (no system box, small cells).
     const cMotifGlyph* icon;
     bool smallCaption;
+    // The caption of a button (DrawCaption DC_INBUTTON). Only the bar background
+    // and the title colour change (see the painters); the default false is every existing caller.
+    bool inButton;
 };
 
 // Where the parts of a caption are (absent parts: empty rect). Also the hit test table.

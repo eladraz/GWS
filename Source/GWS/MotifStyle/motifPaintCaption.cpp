@@ -42,6 +42,7 @@
 #include "xStl/types.h"
 #include "xStl/data/utf16.h"
 #include "GWS/skinDC.h"
+#include "GWS/skinFrame.h"
 #include "GWS/MotifStyle/motifPaint.h"
 #include "GWS/MotifStyle/motifPaintInternal.h"
 
@@ -173,11 +174,23 @@ void cMotifPainter::paintCaption(cSkinDC& dc, const cRasterRect& rect, const cMo
 
     paintBevel(dc, rect, 1, true);
     cRasterRect inner = motifInflate(rect, 1);
-    dc.fillRect(inner, info.active ? m_palette.activeCaption() : m_palette.inactiveCaption());
+    if (info.inButton)
+    {
+        // Base, or the checker of ts and base when active
+        cMotifInk ink(m_palette);
+        if (info.active)
+            skinChecker(dc, inner, ink.ts, ink.base);
+        else
+            dc.fillRect(inner, ink.base);
+    }
+    else
+        dc.fillRect(inner, info.active ? m_palette.activeCaption() : m_palette.inactiveCaption());
 
     if ((info.title != NULL) && (info.titleCount > 0) && !layout.title.isEmpty())
     {
-        dc.setTextColor(info.active ? m_palette.activeCaptionText() : m_palette.inactiveCaptionText());
+        // The title of a button is the foreground colour
+        dc.setTextColor(info.inButton ? m_palette.foreground()
+                                      : (info.active ? m_palette.activeCaptionText() : m_palette.inactiveCaptionText()));
         cRasterRect title = layout.title;
         dc.drawText(info.title, info.titleCount, title,
                     RASTER_DT_CENTER | RASTER_DT_VCENTER | RASTER_DT_SINGLELINE |

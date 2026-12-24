@@ -53,6 +53,7 @@
 #include "Vision/raster/rasterSurface.h"
 #include "GWS/skinDC.h"
 #include "GWS/skinPaintTypes.h"
+#include "GWS/skinFrame.h"
 #include "GWS/MotifStyle/motifPalette.h"
 #include "GWS/MotifStyle/motifMetrics.h"
 
@@ -101,6 +102,17 @@ public:
     cMotifMetrics& metrics() { return m_metrics; }
     const cMotifMetrics& metrics() const { return m_metrics; }
 
+    // DrawEdge, shared by every skin. Returns false for an
+    // invalid combination (both bits of a pair, unless BF_FLAT or BF_MONO); 'adjusted' (may be NULL) receives
+    // the rect inside the rings. Virtual: a skin may replace the rule.
+    virtual bool drawEdge(cSkinDC& dc, const cRasterRect& rect, uint32 edge, uint32 flags,
+                          cRasterRect* adjusted = NULL) const;
+
+    // DrawFrameControl, shared by every skin. False for an unknown type or
+    // subtype (nothing drawn). 'adjusted' (may be NULL) gets the face rect inset by 2 (the other parts: the rect).
+    bool drawFrameControl(cSkinDC& dc, const cRasterRect& rect, uint32 type, uint32 state,
+                          cRasterRect* adjusted = NULL) const;
+
     virtual void paintBevel(cSkinDC& dc, const cRasterRect& rect, int32 width, bool raised) const = 0;
     virtual cRasterRect paintFrame3D(cSkinDC& dc, const cRasterRect& rect, eMotifFrame style,
                                      int32 width = 2, bool fillInside = false) const = 0;
@@ -143,6 +155,14 @@ public:
                                cMotifCaptionLayout& layout) const = 0;
 
 protected:
+    // Hooks: the skin's look of its parts. The defaults draw nothing and
+    // frameGlyph returns false (so a skin that overrides none draws the shared parts only).
+    virtual void frameFace(cSkinDC& dc, const cRasterRect& rect, uint32 state, bool scroll) const;
+    virtual void frameCheck(cSkinDC& dc, const cRasterRect& square, uint32 state) const;
+    virtual void frameRadio(cSkinDC& dc, const cRasterRect& square, uint32 state) const;
+    virtual bool frameGlyph(uint32 type, uint32 sub, int32 side, cSkinGlyphMaster& master) const;
+    virtual void frameSizeGrip(cSkinDC& dc, const cRasterRect& rect, bool right) const;
+
     cMotifPalette m_palette;
     cMotifMetrics m_metrics;
 };

@@ -86,6 +86,9 @@
     <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifPalette.cpp">
       <Filter>Source Files\GWS\MotifStyle</Filter>
     </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifPaintFrame.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
     <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifPaintBasic.cpp">
       <Filter>Source Files\GWS\MotifStyle</Filter>
     </ClCompile>
@@ -230,6 +233,9 @@
     <ClCompile Include="$(GWS_PATH)\Source\GWS\Win95Style\win95Defaults.cpp">
       <Filter>Source Files\GWS\Win95Style</Filter>
     </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\Win95Style\win95PaintFrame.cpp">
+      <Filter>Source Files\GWS\Win95Style</Filter>
+    </ClCompile>
     <ClCompile Include="$(GWS_PATH)\Source\GWS\Win95Style\win95PaintBasic.cpp">
       <Filter>Source Files\GWS\Win95Style</Filter>
     </ClCompile>
@@ -252,6 +258,15 @@
       <Filter>Source Files\GWS</Filter>
     </ClCompile>
     <ClCompile Include="$(GWS_PATH)\Source\GWS\skinDC.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\skinEdge.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\skinFrame.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\skinEdgeDiag.cpp">
       <Filter>Source Files\GWS</Filter>
     </ClCompile>
     <ClCompile Include="$(GWS_PATH)\Source\GWS\view.cpp">
@@ -311,6 +326,9 @@
       <Filter>Header Files\GWS</Filter>
     </ClInclude>
     <ClInclude Include="$(GWS_PATH)\Include\GWS\skinPainter.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\skinFrame.h">
       <Filter>Header Files\GWS</Filter>
     </ClInclude>
     <ClInclude Include="$(GWS_PATH)\Include\GWS\Win95Style\win95Paint.h">
@@ -446,6 +464,9 @@
       <Filter>Header Files\GWS</Filter>
     </ClInclude>
     <ClInclude Include="$(GWS_PATH)\Source\GWS\imageBackendState.h">
+      <Filter>Source Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Source\GWS\skinEdgeInternal.h">
       <Filter>Source Files\GWS</Filter>
     </ClInclude>
     <ClInclude Include="$(GWS_PATH)\Include\GWS\libraryOs.h">

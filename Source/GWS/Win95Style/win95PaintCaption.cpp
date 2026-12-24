@@ -32,6 +32,7 @@
 #include "xStl/types.h"
 #include "GWS/Win95Style/win95Paint.h"
 #include "GWS/Win95Style/win95PaintInternal.h"
+#include "GWS/skinFrame.h"
 
 /*
  * win95PaintCaption.cpp
@@ -192,7 +193,16 @@ void cWin95Painter::paintCaption(cSkinDC& dc, const cRasterRect& rect, const cMo
 
     // 1. The bar and the rule rows
     cRasterRect bar(rect.left, rect.top, rect.right, rect.bottom - rule);
-    dc.fillRect(bar, info.active ? ink.activeCaption : ink.inactiveCaption);
+    if (info.inButton)
+    {
+        // FACE, or the checker of hilight and face when active
+        if (info.active)
+            skinChecker(dc, bar, ink.hilight, ink.face);
+        else
+            dc.fillRect(bar, ink.face);
+    }
+    else
+        dc.fillRect(bar, info.active ? ink.activeCaption : ink.inactiveCaption);
     if (rule > 0)
         dc.fillRect(cRasterRect(rect.left, rect.bottom - rule, rect.right, rect.bottom), ink.face);
 
@@ -215,7 +225,8 @@ void cWin95Painter::paintCaption(cSkinDC& dc, const cRasterRect& rect, const cMo
     // 3. The title, in the caption text colour
     if (info.title != NULL && info.titleCount > 0 && !layout.title.isEmpty())
     {
-        dc.setTextColor(info.active ? ink.activeCaptionText : ink.inactiveCaptionText);
+        // The title of a button is BTNTEXT, active or not
+        dc.setTextColor(info.inButton ? ink.text : (info.active ? ink.activeCaptionText : ink.inactiveCaptionText));
         cRasterRect title = layout.title;
         dc.drawText(info.title, info.titleCount, title,
                     RASTER_DT_LEFT | RASTER_DT_VCENTER | RASTER_DT_SINGLELINE |
