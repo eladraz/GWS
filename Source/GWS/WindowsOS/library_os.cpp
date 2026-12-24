@@ -158,3 +158,23 @@ void cGwsLibraryOs::setSurfaceIcon(GwsSurfaceId, const uint32*, uint32, uint32)
 {
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
+
+void cGwsLibraryOs::lowerSurface(GwsSurfaceId)
+{
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+void cGwsLibraryOs::setSurfaceTransientFor(GwsSurfaceId, GwsSurfaceId)
+{
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+bool cGwsLibraryOs::grabInput(GwsSurfaceId)
+{
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+void cGwsLibraryOs::ungrabInput()
+{
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}

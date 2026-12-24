@@ -147,7 +147,13 @@ public:
     static void getSurfaceRect(GwsSurfaceId surface,
                                int32& x, int32& y, uint32& width, uint32& height);
     static void raiseSurface(GwsSurfaceId surface);
+    static void lowerSurface(GwsSurfaceId surface);
+    static void setSurfaceTransientFor(GwsSurfaceId surface, GwsSurfaceId owner);
     static void focusSurface(GwsSurfaceId surface);
+    // Pointer (owner_events) and keyboard grab of 'surface'; false when the server refuses it.
+    static bool grabInput(GwsSurfaceId surface);
+    // Release the pointer and keyboard grab of this connection.
+    static void ungrabInput();
     static uint64 getSurfaceNativeHandle(GwsSurfaceId surface);
     static void putSurfacePixels(GwsSurfaceId surface, const uint8* bits, uint32 bytesPerLine,
                                  int32 x, int32 y, uint32 width, uint32 height);

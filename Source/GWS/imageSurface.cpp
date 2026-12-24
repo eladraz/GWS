@@ -57,7 +57,7 @@ static cRasterFormat imageSurfaceFormat()
 }
 
 cImageSurfaceWindow::cImageSurfaceWindow() :
-    m_surface(GWS_NO_SURFACE), m_backing(NULL)
+    m_surface(GWS_NO_SURFACE), m_popup(false), m_backing(NULL)
 {
 }
 
@@ -78,6 +78,7 @@ void cImageSurfaceWindow::create(const cGwsSurfaceParams& params)
     {
         backing->createOwned(params.width, params.height, imageSurfaceFormat(), false, 4);
         m_surface = cGwsLibrary::createSurface(params);
+        m_popup = (params.flags & GWS_SURFACE_POPUP) != 0;
         m_backing = backing;
     }
     catch (...)
@@ -95,6 +96,7 @@ void cImageSurfaceWindow::destroy()
             cGwsLibrary::destroySurface(m_surface);
         m_surface = GWS_NO_SURFACE;
     }
+    m_popup = false;
     delete m_backing;
     m_backing = NULL;
 }
@@ -102,6 +104,11 @@ void cImageSurfaceWindow::destroy()
 bool cImageSurfaceWindow::isCreated() const
 {
     return (m_surface != GWS_NO_SURFACE) && (m_backing != NULL);
+}
+
+bool cImageSurfaceWindow::isPopup() const
+{
+    return m_popup && isCreated();
 }
 
 GwsSurfaceId cImageSurfaceWindow::getSurface() const

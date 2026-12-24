@@ -79,6 +79,10 @@ static cArray<cGwsEvent>*            g_queue = NULL;
 static uint32                        g_queueHead = 0;
 static cArray<cGwsLibraryTimer>*     g_timers = NULL;
 static cArray<GwsSurfaceId>*         g_surfaces = NULL;
+// The surfaces whose input is disabled (cGwsLibrary::setSurfaceEnabled(false))
+static cArray<GwsSurfaceId>*         g_disabled = NULL;
+// The surface that holds the pointer and keyboard grab (GWS_NO_SURFACE if none)
+static GwsSurfaceId                  g_inputCapture = GWS_NO_SURFACE;
 
 static cArray<cGwsEvent>& queueArray()
 {
@@ -99,6 +103,56 @@ static cArray<GwsSurfaceId>& surfaceArray()
     if (g_surfaces == NULL)
         g_surfaces = new cArray<GwsSurfaceId>();
     return *g_surfaces;
+}
+
+static cArray<GwsSurfaceId>& disabledArray()
+{
+    if (g_disabled == NULL)
+        g_disabled = new cArray<GwsSurfaceId>();
+    return *g_disabled;
+}
+
+/* Remove 'surface' from a list of ids (no effect when absent) */
+static void removeId(cArray<GwsSurfaceId>& ids, GwsSurfaceId surface)
+{
+    for (uint32 i = 0; i < ids.getSize(); i++)
+    {
+        if (ids[i] == surface)
+        {
+            ids[i] = ids[ids.getSize() - 1];
+            ids.changeSize(ids.getSize() - 1);
+            return;
+        }
+    }
+}
+
+static bool isDisabledSurface(GwsSurfaceId surface)
+{
+    if (g_disabled == NULL)
+        return false;
+    for (uint32 i = 0; i < g_disabled->getSize(); i++)
+    {
+        if ((*g_disabled)[i] == surface)
+            return true;
+    }
+    return false;
+}
+
+/* The pointer and keyboard input records, which a disabled surface does not get */
+static bool isInputRecord(uint32 type)
+{
+    switch (type)
+    {
+    case GWS_EVENT_MOUSE_MOVE:
+    case GWS_EVENT_BUTTON_DOWN:
+    case GWS_EVENT_BUTTON_UP:
+    case GWS_EVENT_WHEEL:
+    case GWS_EVENT_KEY_DOWN:
+    case GWS_EVENT_KEY_UP:
+        return true;
+    default:
+        return false;
+    }
 }
 
 /* The monotonic host clock in milliseconds: the default clock of the library, the same on every backend */
@@ -277,6 +331,13 @@ static bool nextTimerDue(uint64& due)
 
 void cGwsLibraryOs::queueNative(const cGwsEvent& event)
 {
+    // The input of a disabled surface is dropped here (the pump and postEvent use this path)
+    if ((event.surface != GWS_NO_SURFACE) && isInputRecord(event.type) &&
+        isDisabledSurface(event.surface))
+    {
+        return;
+    }
+
     cArray<cGwsEvent>& queue = queueArray();
 
     // A mouse move directly behind another move of the same surface replaces it
@@ -334,6 +395,19 @@ void cGwsLibrary::shutdown()
 {
     if (g_initialized)
     {
+        // The grab is released first, while its window still exists
+        if (g_inputCapture != GWS_NO_SURFACE)
+        {
+            g_inputCapture = GWS_NO_SURFACE;
+            XSTL_TRY
+            {
+                cGwsLibraryOs::ungrabInput();
+            }
+            XSTL_CATCH_ALL
+            {
+                TRACE(GWS_TRACE_LEVEL, XSTL_STRING("cGwsLibrary::shutdown: ungrabInput failed"));
+            }
+        }
         // Surfaces are destroyed silently: no event for the destruction
         cArray<GwsSurfaceId>& surfaces = surfaceArray();
         for (uint32 i = 0; i < surfaces.getSize(); i++)
@@ -348,6 +422,8 @@ void cGwsLibrary::shutdown()
             }
         }
         surfaces.changeSize(0);
+        if (g_disabled != NULL)
+            g_disabled->changeSize(0);
         timerArray().changeSize(0);
         queueArray().changeSize(0);
         g_queueHead = 0;
@@ -588,6 +664,13 @@ GwsSurfaceId cGwsLibrary::createSurface(const cGwsSurfaceParams& params)
 void cGwsLibrary::destroySurface(GwsSurfaceId surface)
 {
     requireSurface(surface);
+    if (g_inputCapture == surface)
+    {
+        cGwsLibraryOs::ungrabInput();
+        g_inputCapture = GWS_NO_SURFACE;
+    }
+    if (g_disabled != NULL)
+        removeId(*g_disabled, surface);
     cGwsLibraryOs::destroySurface(surface);
 
     cArray<GwsSurfaceId>& surfaces = surfaceArray();
@@ -638,6 +721,68 @@ void cGwsLibrary::raiseSurface(GwsSurfaceId surface)
 {
     requireSurface(surface);
     cGwsLibraryOs::raiseSurface(surface);
+}
+
+void cGwsLibrary::lowerSurface(GwsSurfaceId surface)
+{
+    requireSurface(surface);
+    cGwsLibraryOs::lowerSurface(surface);
+}
+
+void cGwsLibrary::setSurfaceTransientFor(GwsSurfaceId surface, GwsSurfaceId owner)
+{
+    requireSurface(surface);
+    if ((owner != GWS_NO_SURFACE) && !isLiveSurface(owner))
+        XSTL_THROW(cGwsException, GWS_ERROR_BAD_SURFACE);
+    cGwsLibraryOs::setSurfaceTransientFor(surface, owner);
+}
+
+void cGwsLibrary::setSurfaceEnabled(GwsSurfaceId surface, bool enabled)
+{
+    requireSurface(surface);
+    if (enabled)
+    {
+        if (g_disabled != NULL)
+            removeId(*g_disabled, surface);
+    }
+    else if (!isDisabledSurface(surface))
+    {
+        disabledArray().append(surface);
+    }
+}
+
+bool cGwsLibrary::isSurfaceEnabled(GwsSurfaceId surface)
+{
+    requireSurface(surface);
+    return !isDisabledSurface(surface);
+}
+
+bool cGwsLibrary::grabInput(GwsSurfaceId surface)
+{
+    requireSurface(surface);
+    // Release the previous grab first: a failed grab must not leave an old one behind
+    if (g_inputCapture != GWS_NO_SURFACE)
+    {
+        g_inputCapture = GWS_NO_SURFACE;
+        cGwsLibraryOs::ungrabInput();
+    }
+    if (!cGwsLibraryOs::grabInput(surface))
+        return false;
+    g_inputCapture = surface;
+    return true;
+}
+
+void cGwsLibrary::releaseInput()
+{
+    if (g_inputCapture == GWS_NO_SURFACE)
+        return;
+    g_inputCapture = GWS_NO_SURFACE;
+    cGwsLibraryOs::ungrabInput();
+}
+
+GwsSurfaceId cGwsLibrary::getInputCapture()
+{
+    return g_inputCapture;
 }
 
 void cGwsLibrary::focusSurface(GwsSurfaceId surface)

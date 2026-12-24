@@ -90,6 +90,10 @@ public:
     // true between create() and destroy().
     bool isCreated() const;
 
+    // true when the surface was created as a popup (GWS_SURFACE_POPUP).
+    bool isPopup() const;
+
+
     // The surface id of the window (GWS_NO_SURFACE when not created).
     GwsSurfaceId getSurface() const;
 
@@ -142,6 +146,8 @@ private:
 
     // Members
     GwsSurfaceId m_surface;
+    // The surface was created with GWS_SURFACE_POPUP
+    bool m_popup;
     // The backing store, owned (NULL when not created)
     cRasterSurface* m_backing;
 };

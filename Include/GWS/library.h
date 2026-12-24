@@ -115,7 +115,12 @@ enum GwsSurfaceFlag
     // No window manager decoration (no frame/caption). The program draws its own
     // caption (with no X window manager under the headless server the caption is
     // drawn by us anyway); this is the Motif "no decorations" hint.
-    GWS_SURFACE_BORDERLESS = 0x04
+    GWS_SURFACE_BORDERLESS = 0x04,
+    // An override-redirect popup (menu, combobox list, tooltip): no window
+    // manager decoration, no WM placement, not focused by the window manager.
+    // Its position is the screen position given at creation or by setSurfaceRect().
+    // Used with cGwsLibrary::grabInput() for a menu that owns the input.
+    GWS_SURFACE_POPUP      = 0x08
 };
 
 /*
@@ -367,6 +372,45 @@ public:
 
     // Raise the surface to the top of the stacking order.
     static void raiseSurface(GwsSurfaceId surface);
+
+    // Lower the surface to the bottom of the stacking order.
+    static void lowerSurface(GwsSurfaceId surface);
+
+    /*
+     * Make 'surface' a transient (owned) window of 'owner': the window manager
+     * keeps it above its owner (XSetTransientForHint, WM_TRANSIENT_FOR). GWS_NO_SURFACE
+     * removes the relation. Throws GWS_ERROR_BAD_SURFACE for an unknown surface or owner.
+     */
+    static void setSurfaceTransientFor(GwsSurfaceId surface, GwsSurfaceId owner);
+
+    /*
+     * Enable (true, the default) or disable (false) the input of a surface, as
+     * EnableWindow() does for a window. While disabled, the pump drops its pointer
+     * and key input (MOUSE_MOVE, BUTTON_DOWN/UP, WHEEL, KEY_DOWN/UP) before it is
+     * queued; EXPOSE, RESIZE, MOVE, FOCUS, ENTER/LEAVE and CLOSE still arrive. Throws
+     * GWS_ERROR_BAD_SURFACE for an unknown surface.
+     */
+    static void setSurfaceEnabled(GwsSurfaceId surface, bool enabled);
+    static bool isSurfaceEnabled(GwsSurfaceId surface);
+
+    /*
+     * Grab the pointer and the keyboard for 'surface' (a menu that is open):
+     * XGrabPointer and XGrabKeyboard with owner_events set, so a click outside the
+     * surface is reported with the surface id and coordinates relative to it (negative
+     * or beyond its size), and a click on another surface of this connection still goes
+     * to that surface. The surface must be mapped (viewable). A grab replaces the grab
+     * this library already holds. Returns false when the server refuses the grab (another
+     * client holds it, or the surface is not viewable); nothing is held then.
+     * Throws GWS_ERROR_BAD_SURFACE for an unknown surface.
+     */
+    static bool grabInput(GwsSurfaceId surface);
+
+    // Release the grab of grabInput(). Safe when nothing is grabbed. Also released by
+    // destroySurface() of the grabbing surface and by shutdown().
+    static void releaseInput();
+
+    // The surface that holds the grab of grabInput(), GWS_NO_SURFACE if none.
+    static GwsSurfaceId getInputCapture();
 
     // Give the keyboard focus to the surface (a request, the window manager or
     // the missing one decides; FOCUS_IN tells).

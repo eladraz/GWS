@@ -173,6 +173,10 @@
       <!-- X11 only: the runtime tests drive an X server (see tests/CMakeLists.txt) -->
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
+    <ClCompile Include="test_popup.cpp">
+      <!-- X11 only: the runtime tests drive an X server (see tests/CMakeLists.txt) -->
+      <ExcludedFromBuild>true</ExcludedFromBuild>
+    </ClCompile>
     <ClCompile Include="test_library.cpp">
       <!-- X11 only: the runtime tests drive an X server (see tests/CMakeLists.txt) -->
       <ExcludedFromBuild>true</ExcludedFromBuild>

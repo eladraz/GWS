@@ -797,11 +797,13 @@ void cGwsLibraryOs::createSurface(GwsSurfaceId surface, const cGwsSurfaceParams&
                             PointerMotionMask | EnterWindowMask | LeaveWindowMask |
                             FocusChangeMask;
     attributes.background_pixel = WhitePixel(d.m_display, d.m_screen);
+    // A popup bypasses the window manager (menus, combobox lists, tooltips)
+    attributes.override_redirect = (params.flags & GWS_SURFACE_POPUP) ? True : False;
     Window window = XCreateWindow(d.m_display, d.m_root,
                                   params.x, params.y,
                                   params.width, params.height, 0,
                                   d.m_depth, InputOutput, d.m_visual,
-                                  CWEventMask | CWBackPixel, &attributes);
+                                  CWEventMask | CWBackPixel | CWOverrideRedirect, &attributes);
     if (window == None)
         XSTL_THROW(cGwsException, GWS_ERROR_DISPLAY);
 
@@ -914,6 +916,71 @@ void cGwsLibraryOs::raiseSurface(GwsSurfaceId surface)
     x11Surface* entry = x11FindSurface(surface);
     if (entry != NULL)
         XRaiseWindow(x11GetDisplay().m_display, entry->m_window);
+}
+
+void cGwsLibraryOs::lowerSurface(GwsSurfaceId surface)
+{
+    x11Surface* entry = x11FindSurface(surface);
+    if (entry != NULL)
+        XLowerWindow(x11GetDisplay().m_display, entry->m_window);
+}
+
+void cGwsLibraryOs::setSurfaceTransientFor(GwsSurfaceId surface, GwsSurfaceId owner)
+{
+    x11Surface* entry = x11FindSurface(surface);
+    if (entry == NULL)
+        return;
+    cX11Display& d = x11GetDisplay();
+    if (owner == GWS_NO_SURFACE)
+    {
+        XDeleteProperty(d.m_display, entry->m_window, XA_WM_TRANSIENT_FOR);
+    }
+    else
+    {
+        x11Surface* ownerEntry = x11FindSurface(owner);
+        if (ownerEntry == NULL)
+            XSTL_THROW(cGwsException, GWS_ERROR_BAD_SURFACE);
+        XSetTransientForHint(d.m_display, entry->m_window, ownerEntry->m_window);
+    }
+    XFlush(d.m_display);
+}
+
+bool cGwsLibraryOs::grabInput(GwsSurfaceId surface)
+{
+    x11Surface* entry = x11FindSurface(surface);
+    if (entry == NULL)
+        XSTL_THROW(cGwsException, GWS_ERROR_BAD_SURFACE);
+    cX11Display& d = x11GetDisplay();
+    // owner_events: the events of this connection's own windows keep going to them;
+    // the events outside all of them (a click outside the menu) are reported to the
+    // surface, with coordinates relative to it
+    int pointer = XGrabPointer(d.m_display, entry->m_window, True,
+                               ButtonPressMask | ButtonReleaseMask | PointerMotionMask |
+                               EnterWindowMask | LeaveWindowMask,
+                               GrabModeAsync, GrabModeAsync, None, None, CurrentTime);
+    if (pointer != GrabSuccess)
+    {
+        XFlush(d.m_display);
+        return false;
+    }
+    int keyboard = XGrabKeyboard(d.m_display, entry->m_window, True,
+                                 GrabModeAsync, GrabModeAsync, CurrentTime);
+    if (keyboard != GrabSuccess)
+    {
+        XUngrabPointer(d.m_display, CurrentTime);
+        XFlush(d.m_display);
+        return false;
+    }
+    XFlush(d.m_display);
+    return true;
+}
+
+void cGwsLibraryOs::ungrabInput()
+{
+    cX11Display& d = x11GetDisplay();
+    XUngrabPointer(d.m_display, CurrentTime);
+    XUngrabKeyboard(d.m_display, CurrentTime);
+    XFlush(d.m_display);
 }
 
 void cGwsLibraryOs::focusSurface(GwsSurfaceId surface)
