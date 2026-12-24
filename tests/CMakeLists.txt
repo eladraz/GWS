@@ -128,12 +128,18 @@ endif()
 
 enable_testing()
 
-add_executable(gws_tests
+set(GWS_TEST_SOURCES
 	tests.cpp
 	test_color.cpp
 	test_font.cpp
+	test_libraryApi.cpp
 	test_point.cpp
 	test_rect.cpp)
+# The library runtime tests drive an X server through a second connection (X11 only)
+if(GWS_BACKEND STREQUAL "X11")
+	list(APPEND GWS_TEST_SOURCES test_library.cpp)
+endif()
+add_executable(gws_tests ${GWS_TEST_SOURCES})
 target_link_libraries(gws_tests ${GWS_LIB} ${VISION_LIB} ${XSTL_LIB} ${CMAKE_THREAD_LIBS_INIT} ${GWS_PLATFORM_LIBS})
 
 # The tests read ../Examples/... relative to this directory.

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2000-2007, Elad Raz. All rights reserved.
+ * Copyright (c) 2000-2026, Elad Raz. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -230,6 +230,23 @@ unsigned long x11ColorToPixel(pixelFormat color);
  */
 void x11StopApplication();
 
+/* Re-arm the event loop after x11StopApplication (a new library mode session) */
+void x11ClearQuit();
+
+/*
+ * true when the process-wide connection is open (x11_display.cpp), and the
+ * close of it for the library mode (only for a connection the library owns).
+ */
+bool x11IsDisplayOpen();
+void x11CloseDisplay();
+
+/*
+ * The caption helpers of top-level windows (x11_wnd.cpp): WM_NAME and
+ * _NET_WM_NAME, and the MWM hint that removes the decorations.
+ */
+void x11StoreName(Display* display, Window window, const cString& name);
+void x11SetBorderless(Display* display, Window window);
+
 /*
  * Runs the GWS application: opens the display, creates the skin, calls
  * initInstance() and runs the X event loop. Returns the process exit code.
@@ -336,6 +353,16 @@ void x11WindowClosed(cX11Window* window);
  * x11_wnd.cpp.
  */
 bool x11IsPointerCaptured();
+
+/*
+ * Library mode surfaces (x11_library.cpp). x11TranslateSurfaceEvent turns one X event
+ * of a surface into cGwsEvent records (cGwsLibraryOs::queueNative); it returns
+ * false, and does nothing, for the events of other windows.
+ * x11ProcessWakeUp drains the wake up pipe and queues GWS_EVENT_WAKEUP; it
+ * returns the number of wake ups queued.
+ */
+bool x11TranslateSurfaceEvent(const XEvent& event);
+uint32 x11ProcessWakeUp();
 
 /*
  * The timers of cWndOs::setTimer, run by the event loop (x11RunLoop): a timer

@@ -17,3 +17,6 @@ compile_commands.json
 /tests/out/
 /tests/build/
 .cache/
+
+# local scratch directories
+scratch/

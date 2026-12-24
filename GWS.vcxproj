@@ -170,6 +170,7 @@
     </ClCompile>
     <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\textControl.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\HashWindowFunc.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\library_os.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\app_win_os.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\app_win_os_msg.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\color.cpp" />
@@ -190,6 +191,7 @@
     </ClCompile>
     <ClCompile Include="$(GWS_PATH)\Source\GWS\gwsdef.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\keycode.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\library.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\listbox.cpp" />
     <!-- menu.cpp is unfinished and is not built yet. -->
     <ClCompile Include="$(GWS_PATH)\Source\GWS\menu.cpp">
@@ -238,6 +240,7 @@
     <ClInclude Include="$(GWS_PATH)\Include\GWS\dockable.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\editbox.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\exception.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\event.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\font.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\gwsPrecompiled.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\gwsdef.h" />
@@ -247,6 +250,8 @@
     <ClInclude Include="$(GWS_PATH)\Include\GWS\hwnd.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\keyboardLayout.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\keycode.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\library.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\libraryOs.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\listbox.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\mainwnd.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\menu.h" />

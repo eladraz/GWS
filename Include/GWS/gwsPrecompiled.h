@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2000-2007, Elad Raz. All rights reserved.
+ * Copyright (c) 2000-2026, Elad Raz. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -51,6 +51,7 @@
 #include "GWS/displayOs.h"
 #include "GWS/dockable.h"
 #include "GWS/editbox.h"
+#include "GWS/event.h"
 #include "GWS/exception.h"
 #include "GWS/font.h"
 #include "GWS/gwsdef.h"
@@ -60,6 +61,8 @@
 #include "GWS/hwnd.h"
 #include "GWS/keyboardLayout.h"
 #include "GWS/keycode.h"
+#include "GWS/library.h"
+#include "GWS/libraryOs.h"
 #include "GWS/listbox.h"
 #include "GWS/mainwnd.h"
 //#include "GWS/menu.h"

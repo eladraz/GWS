@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2000-2007, Elad Raz. All rights reserved.
+ * Copyright (c) 2000-2026, Elad Raz. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -187,7 +187,7 @@ static cArray<char> x11ToUtf8(const cString& text)
 }
 
 /* Store the caption of a top-level window (WM_NAME and _NET_WM_NAME) */
-static void x11StoreName(Display* display, Window window, const cString& name)
+void x11StoreName(Display* display, Window window, const cString& name)
 {
     cArray<char> utf8 = x11ToUtf8(name);
     Atom netName = XInternAtom(display, "_NET_WM_NAME", False);
@@ -201,7 +201,7 @@ static void x11StoreName(Display* display, Window window, const cString& name)
 }
 
 /* Ask the window manager to draw no decorations (the borderless windows) */
-static void x11SetBorderless(Display* display, Window window)
+void x11SetBorderless(Display* display, Window window)
 {
     long hints[5] = { X11_MWM_HINTS_DECORATIONS, 0, 0, 0, 0};
     Atom motif = XInternAtom(display, "_MOTIF_WM_HINTS", False);

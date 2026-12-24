@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2000-2007, Elad Raz. All rights reserved.
+ * Copyright (c) 2000-2026, Elad Raz. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -50,6 +50,10 @@
 #define GWS_ERROR_DISPLAY          (1 + GWS_EXCEPTION_BASE)
 #define GWS_ERROR_APPLICATION_INIT (2 + GWS_EXCEPTION_BASE)
 #define GWS_ERROR_NO_SKINS         (3 + GWS_EXCEPTION_BASE)
+// Library mode (see GWS/library.h)
+#define GWS_ERROR_NOT_INITIALIZED  (4 + GWS_EXCEPTION_BASE)
+#define GWS_ERROR_BAD_SURFACE      (5 + GWS_EXCEPTION_BASE)
+#define GWS_ERROR_UNSUPPORTED      (6 + GWS_EXCEPTION_BASE)
 
 /*
  * class cGwsException

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2000-2007, Elad Raz. All rights reserved.
+ * Copyright (c) 2000-2026, Elad Raz. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -87,6 +87,20 @@ static bool x11OpenDisplay()
 
     XSetErrorHandler(x11ErrorHandler);
     return true;
+}
+
+bool x11IsDisplayOpen()
+{
+    return g_x11Display.m_display != NULL;
+}
+
+void x11CloseDisplay()
+{
+    if (g_x11Display.m_display != NULL)
+    {
+        XCloseDisplay(g_x11Display.m_display);
+        g_x11Display.m_display = NULL;
+    }
 }
 
 cX11Display& x11GetDisplay()

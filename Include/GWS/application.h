@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2000-2007, Elad Raz. All rights reserved.
+ * Copyright (c) 2000-2026, Elad Raz. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -48,6 +48,7 @@
 #include "GWS/wnd.h"
 #include "GWS/display.h"
 #include "GWS/skin.h"
+#include "GWS/library.h"
 
 
 
@@ -127,6 +128,67 @@ public:
                             uint32         flags);
 
     /*
+     * Library mode: use this application object without letting GWS own
+     * main() and the event loop. The caller's main() constructs the cApplication
+     * subclass, then calls initialize() instead of letting GWS' main run:
+     * openDisplay(), createSkin() and initInstance() are called in that order,
+     * exactly as the classic start does, and the window system connection is
+     * opened for cGwsLibrary (GWS/library.h; init() of the library afterwards is a
+     * no-op that joins it). The caller then runs its own loop with pumpEvents().
+     * Programs that need no skin or cWnd widgets use cGwsLibrary
+     * directly and never create a cApplication.
+     *
+     * argc, argv - The command line (reserved, as in the classic start).
+     *
+     * Returns true if initInstance() returned true. On false (or an exception,
+     * which is printed and also gives false) the application is already shut
+     * down (exitInstance() was called). Throws GWS_ERROR_APPLICATION_INIT if the
+     * library mode is already active.
+     */
+    bool initialize(int argc, const char** argv);
+
+    /*
+     * Leave the library mode: exitInstance(), release the main window and the
+     * connection (cGwsLibrary::shutdown()). The destructor does it when the
+     * program forgot. Safe to call twice.
+     */
+    void shutdown();
+
+    /*
+     * One iteration of the window system loop: the same as
+     * cGwsLibrary::pumpEvents(wait, timeoutMs) (cWnd callbacks, cWnd timers,
+     * painting; surface events are queued for cGwsLibrary::getEvent()). Returns
+     * the number of activities handled; sets the quit state (isQuitRequested())
+     * when the main window was closed.
+     */
+    uint32 pumpEvents(bool wait, uint32 timeoutMs = GWS_WAIT_FOREVER);
+
+    /*
+     * Same as cGwsLibrary::hasPendingEvents().
+     */
+    bool hasPendingEvents();
+
+    /*
+     * The descriptor to poll() for window system activity (the X11 connection,
+     * -1 if none) and the wake up descriptor: same as cGwsLibrary::getPollFd() and
+     * getWakeupFd().
+     */
+    int getPollFd();
+    int getWakeupFd();
+
+    /*
+     * true once the main window was closed or cGwsLibrary::requestQuit() was
+     * called, the condition that ends the classic loop. The library-mode loop
+     * should end when it becomes true.
+     */
+    bool isQuitRequested() const;
+
+    /*
+     * true between initialize() and shutdown().
+     */
+    bool isLibraryMode() const;
+
+    /*
      * Returns pointer to the one and only (singleton) application
      */
     static cApplication* getApp();
@@ -154,6 +216,10 @@ public:
     // The display for the application. Created when the 'openDisplay' function
     // called.
     cDisplay m_display;
+
+private:
+    // true between initialize() and shutdown()
+    bool m_libraryMode;
 };
 
 #endif // __TBA_STL_GWS_APPLICATION_H

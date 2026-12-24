@@ -117,6 +117,7 @@ list(APPEND GWS_LIB_FILES
 	Source/GWS/font.cpp
 	Source/GWS/gwsdef.cpp
 	Source/GWS/keycode.cpp
+	Source/GWS/library.cpp
 	Source/GWS/listbox.cpp
 	Source/GWS/pixmap.cpp
 	Source/GWS/point.cpp
@@ -162,6 +163,7 @@ if(GWS_BACKEND STREQUAL "Cocoa")
 		Source/GWS/MacOS/mac_color.mm
 		Source/GWS/MacOS/mac_pixmap.mm
 		Source/GWS/MacOS/mac_shapedc.mm
+		Source/GWS/MacOS/mac_library.mm
 	)
 	set(GWS_PLATFORM_LIBS "-framework Cocoa" "-framework CoreText" "-framework CoreGraphics")
 elseif(GWS_BACKEND STREQUAL "Win32")
@@ -172,6 +174,7 @@ elseif(GWS_BACKEND STREQUAL "Win32")
 		Source/GWS/WindowsOS/dc_os.cpp
 		Source/GWS/WindowsOS/display_os.cpp
 		Source/GWS/WindowsOS/HashWindowFunc.cpp
+		Source/GWS/WindowsOS/library_os.cpp
 		Source/GWS/WindowsOS/shapedc.cpp
 		Source/GWS/WindowsOS/shapes.cpp
 		Source/GWS/WindowsOS/w_pixmap.cpp
@@ -199,6 +202,7 @@ else()
 		Source/GWS/UnixOS/x11_color.cpp
 		Source/GWS/UnixOS/x11_pixmap.cpp
 		Source/GWS/UnixOS/x11_shapedc.cpp
+		Source/GWS/UnixOS/x11_library.cpp
 	)
 	set(GWS_PLATFORM_LIBS X11::X11)
 endif()

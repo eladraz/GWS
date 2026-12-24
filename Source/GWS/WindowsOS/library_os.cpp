@@ -1,0 +1,145 @@
+/*
+ * Copyright (c) 2000-2026, Elad Raz. All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ *
+ * Redistributions of source code must retain the above copyright notice,
+ * this list of conditions and the following disclaimer.
+ *
+ * Redistributions in binary form must reproduce the above copyright notice,
+ * this list of conditions and the following disclaimer in the documentation
+ * and/or other materials provided with the distribution.
+ *
+ * Neither the name of the copyright holder nor the names of its contributors
+ * may be used to endorse or promote products derived from this software
+ * without specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+ * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+ * IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+ * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+ * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+ * POSSIBILITY OF SUCH DAMAGE
+ */
+
+/*
+ * library_os.cpp
+ *
+ * Win32 backend of the GWS library mode. Compile-only stub: every
+ * function throws GWS_ERROR_UNSUPPORTED until this backend
+ * is needed.
+ *
+ * Author: Elad Raz <e@eladraz.com>
+ */
+
+#include "GWS/gwsPrecompiled.h"
+
+#include "xStl/types.h"
+#include "xStl/data/string.h"
+#include "GWS/exception.h"
+#include "GWS/event.h"
+#include "GWS/library.h"
+#include "GWS/libraryOs.h"
+
+void cGwsLibraryOs::open(const cString&, bool& shared)
+{
+    shared = false;
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+void cGwsLibraryOs::close()
+{
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+uint32 cGwsLibraryOs::pump(uint32)
+{
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+bool cGwsLibraryOs::hasPending()
+{
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+int cGwsLibraryOs::getPollFd()
+{
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+int cGwsLibraryOs::getWakeupFd()
+{
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+void cGwsLibraryOs::wakeUp()
+{
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+bool cGwsLibraryOs::getNextTimerDue(uint64&)
+{
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+void cGwsLibraryOs::createSurface(GwsSurfaceId, const cGwsSurfaceParams&)
+{
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+void cGwsLibraryOs::destroySurface(GwsSurfaceId)
+{
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+void cGwsLibraryOs::showSurface(GwsSurfaceId, bool)
+{
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+void cGwsLibraryOs::setSurfaceTitle(GwsSurfaceId, const cString&)
+{
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+void cGwsLibraryOs::setSurfaceRect(GwsSurfaceId, int32, int32, uint32, uint32)
+{
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+void cGwsLibraryOs::getSurfaceRect(GwsSurfaceId, int32&, int32&, uint32&, uint32&)
+{
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+void cGwsLibraryOs::raiseSurface(GwsSurfaceId)
+{
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+void cGwsLibraryOs::focusSurface(GwsSurfaceId)
+{
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+uint64 cGwsLibraryOs::getSurfaceNativeHandle(GwsSurfaceId)
+{
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+void cGwsLibraryOs::getScreenSize(uint32&, uint32&)
+{
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+void cGwsLibraryOs::queryPointer(int32&, int32&, uint32&, uint32&)
+{
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}

@@ -71,8 +71,8 @@ endif()
 get_filename_component(VISION_PATH "${VISION_PATH}" ABSOLUTE)
 
 # Examples to build. Remove names from the list (or pass -DGWS_EXAMPLES=A;B) to skip them.
-set(GWS_EXAMPLES "HelloWorld;Notepad;Console;GIFviewer;JPGviewer;Dithering;VISION;GWSTest;TestViewport" CACHE STRING
-	"Examples to build: HelloWorld;Notepad;Console;GIFviewer;JPGviewer;Dithering;VISION;GWSTest;TestViewport")
+set(GWS_EXAMPLES "HelloWorld;Notepad;Console;GIFviewer;JPGviewer;Dithering;VISION;GWSTest;TestViewport;LibraryDemo" CACHE STRING
+	"Examples to build: HelloWorld;Notepad;Console;GIFviewer;JPGviewer;Dithering;VISION;GWSTest;TestViewport;LibraryDemo")
 
 # The GWS library records its backend (and the X11 libraries) in out/lib/GWSConfig.cmake, written by
 # the root project at configure time. Read it, so the examples are compiled and linked for the same
@@ -144,7 +144,13 @@ else()
 	set(GWS_EXAMPLES_BUNDLE OFF)
 endif()
 
-# gws_add_example(<name> <main source> [<source>...] [RESOURCES <path>...])
+# gws_add_example(<name> <main source> [<source>...] [CONSOLE] [RESOURCES <path>...])
+#
+# CONSOLE marks a program that defines its own main() and no window loop of the classic mode
+# (the library mode demos): a plain executable on every platform, no WIN32 subsystem and no
+# application bundle, because the Win32 entry point of GWS would run the classic loop instead of main().
+# Where the window-system backend is not X11, its test runs on the headless image backend
+# (GWS_BACKEND=image), since the Win32 and Cocoa backends do not implement the library mode.
 #
 # Sources and resources are relative to this directory. The examples open their resources
 # with cApplication::getResourcePath, which looks next to the executable (and in the bundle's
@@ -156,7 +162,7 @@ endif()
 # The example is skipped unless its name is in GWS_EXAMPLES and every source exists.
 # The test runs the example with GWS_AUTO_QUIT_MS, which makes the macOS backend exit after that delay.
 function(gws_add_example NAME)
-	cmake_parse_arguments(ARG "" "" "RESOURCES" ${ARGN})
+	cmake_parse_arguments(ARG "CONSOLE" "" "RESOURCES" ${ARGN})
 
 	list(FIND GWS_EXAMPLES ${NAME} _index)
 	if(_index EQUAL -1)
@@ -173,7 +179,10 @@ function(gws_add_example NAME)
 		list(APPEND _sources "${CMAKE_CURRENT_SOURCE_DIR}/${_src}")
 	endforeach()
 
-	if(GWS_EXAMPLES_BUNDLE)
+	if(ARG_CONSOLE)
+		add_executable(${NAME} ${_sources})
+		set(_resources "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
+	elseif(GWS_EXAMPLES_BUNDLE)
 		add_executable(${NAME} MACOSX_BUNDLE ${_sources})
 		set_target_properties(${NAME} PROPERTIES
 			MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/MacOSXBundleInfo.plist.in"
@@ -204,9 +213,13 @@ function(gws_add_example NAME)
 		endforeach()
 	endforeach()
 
+	set(_environment "GWS_AUTO_QUIT_MS=1500")
+	if(ARG_CONSOLE AND NOT GWS_BACKEND STREQUAL "X11")
+		list(APPEND _environment "GWS_BACKEND=image")
+	endif()
 	add_test(NAME ${NAME} COMMAND ${NAME})
 	set_tests_properties(${NAME} PROPERTIES
-		ENVIRONMENT "GWS_AUTO_QUIT_MS=1500"
+		ENVIRONMENT "${_environment}"
 		WORKING_DIRECTORY "${_run}"
 		TIMEOUT 60)
 endfunction()
@@ -221,3 +234,5 @@ gws_add_example(Dithering Dithering/dithering.cpp
 gws_add_example(VISION VISION/visio.cpp RESOURCES VISION/katie.bmp VISION/main.gif)
 gws_add_example(GWSTest GWSTest/GWStest.cpp RESOURCES GWSTest/test.bmp)
 gws_add_example(TestViewport TestViewport/TestViewport.cpp TestViewport/CircleWnd.cpp)
+# Library mode: the program owns main() and the loop, see GWS/library.h
+gws_add_example(LibraryDemo LibraryDemo/LibraryDemo.cpp CONSOLE)

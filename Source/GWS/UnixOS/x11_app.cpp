@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2000-2007, Elad Raz. All rights reserved.
+ * Copyright (c) 2000-2026, Elad Raz. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -58,13 +58,14 @@
 #include "xStl/except/exception.h"
 #include "xStl/stream/fileStream.h"
 #include "GWS/application.h"
+#include "GWS/library.h"
+#include "GWS/libraryOs.h"
 #include "GWS/wnd.h"
 #include "GWS/keycode.h"
 #include "Vision/image/image.h"
 #include "Vision/image/imageBmp.h"
 
 #include <stdlib.h>
-#include <sys/time.h>
 #include <sys/select.h>
 
 /* The global and only application object (application.cpp) */
@@ -458,6 +459,10 @@ static void x11ClientMessage(const XClientMessageEvent& event)
 /* Dispatch one X event to the GWS windows */
 static void x11DispatchEvent(XEvent& event)
 {
+    // Native surfaces (library mode) are queued, not dispatched to a cWnd
+    if (x11TranslateSurfaceEvent(event))
+        return;
+
     switch (event.type)
     {
     case Expose:
@@ -657,14 +662,6 @@ static void x11SaveScreenshot()
 /////////////////////////////////////////////////////////////////////////////
 // Event loop
 
-/* Monotonic milliseconds (for GWS_AUTO_QUIT_MS) */
-static uint64 x11NowMs()
-{
-    struct timeval now;
-    gettimeofday(&now, NULL);
-    return (uint64)now.tv_sec * 1000 + (uint64)now.tv_usec / 1000;
-}
-
 /* The value of GWS_AUTO_QUIT_MS, false when it isn't a positive number */
 static bool x11GetAutoQuitMs(uint64& milliseconds)
 {
@@ -732,7 +729,7 @@ void x11SetTimer(cX11Window* window, guint id, guint milliseconds)
     timer.m_window = window;
     timer.m_id = id;
     timer.m_interval = (milliseconds > 0) ? milliseconds : 1;
-    timer.m_due = x11NowMs() + timer.m_interval;
+    timer.m_due = cGwsLibrary::nowMs() + timer.m_interval;
 
     int index = x11FindTimer(window, id);
     if (index >= 0)
@@ -780,9 +777,10 @@ static bool x11NextTimerDue(uint64& due)
  * destroy anything, so the due timers are collected first and each one is
  * looked up again before it's dispatched.
  */
-static void x11DispatchTimers()
+static uint32 x11DispatchTimers()
 {
-    uint64 now = x11NowMs();
+    uint32 fired = 0;
+    uint64 now = cGwsLibrary::nowMs();
     cArray<x11Timer>& timers = x11Timers();
     cArray<x11Timer> due;
     for (uint i = 0; i < timers.getSize(); i++)
@@ -804,88 +802,158 @@ static void x11DispatchTimers()
             continue;
         guint id = due[i].m_id;
         x11Guard([=] { object->onTimer(id); });
+        fired++;
     }
+    return fired;
 }
 
-/* Dispatch every queued event */
-static void x11PumpEvents(Display* display)
+/* Dispatch every queued event, returns how many */
+static uint32 x11PumpEvents(Display* display)
 {
+    uint32 count = 0;
     while (!g_x11Quit && (XPending(display) > 0))
     {
         XEvent event;
         XNextEvent(display, &event);
         x11DispatchEvent(event);
+        count++;
     }
+    return count;
+}
+
+// true while a window still needs a paint (set by the last x11PumpOnce)
+static bool g_x11PaintPending = false;
+
+/*
+ * One step of the loop: the native events, the wake ups, the cWnd timers and the
+ * painting of the dirty windows. Returns the number of activities handled.
+ */
+static uint32 x11PumpOnce(Display* display)
+{
+    uint32 handled = x11PumpEvents(display);
+    if (g_x11Quit)
+        return handled;
+    handled += x11ProcessWakeUp();
+    handled += x11DispatchTimers();
+    if (g_x11Quit)
+        return handled;
+    g_x11PaintPending = x11PaintDirtyWindows();
+    return handled;
 }
 
 /*
- * The main loop of the application: events, then the painting of the dirty
- * windows, then a wait on the connection (select) with a timeout for the
- * GWS_AUTO_QUIT_MS timer.
+ * Wait on the connection and the wake up pipe for at most 'blockMs' (never past
+ * the next cWnd timer). Returns when either one is readable or the time is up.
  */
-static void x11RunLoop(Display* display)
+static void x11WaitForActivity(Display* display, uint32 blockMs)
+{
+    fd_set readSet;
+    FD_ZERO(&readSet);
+    int fd = ConnectionNumber(display);
+    FD_SET(fd, &readSet);
+    int maxFd = fd;
+    int wakeFd = cGwsLibraryOs::getWakeupFd();
+    if (wakeFd >= 0)
+    {
+        FD_SET(wakeFd, &readSet);
+        if (wakeFd > maxFd)
+            maxFd = wakeFd;
+    }
+
+    bool hasTimeout = (blockMs != GWS_WAIT_FOREVER);
+    uint64 wait = blockMs;
+    uint64 timerDue = 0;
+    if (x11NextTimerDue(timerDue))
+    {
+        uint64 now = cGwsLibrary::nowMs();
+        uint64 untilTimer = (timerDue > now) ? (timerDue - now) : 0;
+        if (!hasTimeout || (untilTimer < wait))
+        {
+            wait = untilTimer;
+            hasTimeout = true;
+        }
+    }
+
+    struct timeval timeout;
+    struct timeval* pTimeout = NULL;
+    if (hasTimeout)
+    {
+        timeout.tv_sec = (time_t)(wait / 1000);
+        timeout.tv_usec = (suseconds_t)((wait % 1000) * 1000);
+        pTimeout = &timeout;
+    }
+    select(maxFd + 1, &readSet, NULL, NULL, pTimeout);
+}
+
+uint32 cGwsLibraryOs::pump(uint32 blockMs)
+{
+    cX11Display& d = x11GetDisplay();
+    Display* display = d.m_display;
+
+    uint32 handled = x11PumpOnce(display);
+    if ((handled == 0) && (blockMs > 0) && !g_x11PaintPending && !g_x11Quit)
+    {
+        XFlush(display);
+        if (XPending(display) > 0)
+        {
+            handled = x11PumpOnce(display);
+        }
+        else
+        {
+            x11WaitForActivity(display, blockMs);
+            if (!g_x11Quit)
+                handled = x11PumpOnce(display);
+        }
+    }
+    XFlush(display);
+    return handled;
+}
+
+bool cGwsLibraryOs::hasPending()
+{
+    if (!x11IsDisplayOpen())
+        return false;
+    if (XPending(x11GetDisplay().m_display) > 0)
+        return true;
+    uint64 due = 0;
+    return x11NextTimerDue(due) && (due <= cGwsLibrary::nowMs());
+}
+
+bool cGwsLibraryOs::getNextTimerDue(uint64& dueMs)
+{
+    return x11NextTimerDue(dueMs);
+}
+
+/*
+ * The classic application loop: the same pump as the library mode, with the
+ * auto-quit bound (GWS_AUTO_QUIT_MS) and the queue dropped after each step,
+ * since nobody reads the events of a classic application.
+ */
+static void x11RunLoop()
 {
     uint64 autoQuit = 0;
     bool hasAutoQuit = x11GetAutoQuitMs(autoQuit);
-    uint64 deadline = x11NowMs() + autoQuit;
+    uint64 deadline = cGwsLibrary::nowMs() + autoQuit;
 
     while (!g_x11Quit)
     {
-        x11PumpEvents(display);
+        uint32 bound = GWS_WAIT_FOREVER;
+        if (hasAutoQuit)
+        {
+            uint64 now = cGwsLibrary::nowMs();
+            bound = (deadline > now) ? (uint32)(deadline - now) : 0;
+        }
+        cGwsLibrary::pumpEvents(true, bound);
+        cGwsLibrary::clearEvents();
         if (g_x11Quit)
             break;
 
-        x11DispatchTimers();
-        if (g_x11Quit)
-            break;
-
-        bool pending = x11PaintDirtyWindows();
-        if (g_x11Quit)
-            break;
-
-        if (hasAutoQuit && (x11NowMs() >= deadline))
+        if (hasAutoQuit && (cGwsLibrary::nowMs() >= deadline))
         {
             x11SaveScreenshot();
             x11StopApplication();
             break;
         }
-
-        XFlush(display);
-        if (pending || (XPending(display) > 0))
-            continue;
-
-        fd_set readSet;
-        FD_ZERO(&readSet);
-        int fd = ConnectionNumber(display);
-        FD_SET(fd, &readSet);
-
-        // Wake up for the auto-quit deadline or the next timer, whichever
-        // comes first
-        uint64 wakeUp = 0;
-        bool hasWakeUp = false;
-        if (hasAutoQuit)
-        {
-            wakeUp = deadline;
-            hasWakeUp = true;
-        }
-        uint64 timerDue;
-        if (x11NextTimerDue(timerDue) && (!hasWakeUp || (timerDue < wakeUp)))
-        {
-            wakeUp = timerDue;
-            hasWakeUp = true;
-        }
-
-        struct timeval timeout;
-        struct timeval* pTimeout = NULL;
-        if (hasWakeUp)
-        {
-            uint64 now = x11NowMs();
-            uint64 remaining = (wakeUp > now) ? (wakeUp - now) : 0;
-            timeout.tv_sec = (time_t)(remaining / 1000);
-            timeout.tv_usec = (suseconds_t)((remaining % 1000) * 1000);
-            pTimeout = &timeout;
-        }
-        select(fd + 1, &readSet, NULL, NULL, pTimeout);
     }
 }
 
@@ -895,6 +963,13 @@ static void x11RunLoop(Display* display)
 void x11StopApplication()
 {
     g_x11Quit = true;
+    // The library's QUIT event and isQuitRequested() (the flag is shared)
+    cGwsLibrary::requestQuit();
+}
+
+void x11ClearQuit()
+{
+    g_x11Quit = false;
 }
 
 int x11RunApplication(int argc, const char** argv)
@@ -912,15 +987,18 @@ int x11RunApplication(int argc, const char** argv)
             return RC_ERROR;
         }
 
-        // Open the display (throws when there is no X server), create the
-        // skin, and initialize the app.
-        cX11Display& d = x11GetDisplay();
+        // Open the display (throws when there is no X server). The connection
+        // belongs to the application for the life of the process.
+        cGwsLibrary::init();
+        cGwsLibraryOs::setApplicationMode(true);
+
+        // Create the skin, and initialize the app.
         g_gwsMain->openDisplay();
         g_gwsMain->createSkin();
 
         bool initialized = g_gwsMain->initInstance();
         if (initialized)
-            x11RunLoop(d.m_display);
+            x11RunLoop();
 
         g_gwsMain->exitInstance();
     }

@@ -86,6 +86,9 @@
     <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\HashWindowFunc.cpp">
       <Filter>Source Files\GWS\WindowsOS</Filter>
     </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\library_os.cpp">
+      <Filter>Source Files\GWS\WindowsOS</Filter>
+    </ClCompile>
     <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\app_win_os.cpp">
       <Filter>Source Files\GWS\WindowsOS</Filter>
     </ClCompile>
@@ -138,6 +141,9 @@
       <Filter>Source Files\GWS</Filter>
     </ClCompile>
     <ClCompile Include="$(GWS_PATH)\Source\GWS\keycode.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\library.cpp">
       <Filter>Source Files\GWS</Filter>
     </ClCompile>
     <ClCompile Include="$(GWS_PATH)\Source\GWS\listbox.cpp">
@@ -271,6 +277,9 @@
     <ClInclude Include="$(GWS_PATH)\Include\GWS\exception.h">
       <Filter>Header Files\GWS</Filter>
     </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\event.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
     <ClInclude Include="$(GWS_PATH)\Include\GWS\font.h">
       <Filter>Header Files\GWS</Filter>
     </ClInclude>
@@ -296,6 +305,12 @@
       <Filter>Header Files\GWS</Filter>
     </ClInclude>
     <ClInclude Include="$(GWS_PATH)\Include\GWS\keycode.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\library.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\libraryOs.h">
       <Filter>Header Files\GWS</Filter>
     </ClInclude>
     <ClInclude Include="$(GWS_PATH)\Include\GWS\listbox.h">

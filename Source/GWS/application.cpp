@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2000-2007, Elad Raz. All rights reserved.
+ * Copyright (c) 2000-2026, Elad Raz. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -44,10 +44,13 @@
 #include "xStl/except/exception.h"
 #include "xStl/os/file.h"
 #include "xStl/os/filename.h"
+#include "xStl/data/smartptr.h"
 #include "GWS/exception.h"
 #include "GWS/wnd.h"
 #include "GWS/display.h"
 #include "GWS/application.h"
+#include "GWS/library.h"
+#include "GWS/libraryOs.h"
 
 /*
  * The singleton of the application class. Used at the message loop and the main
@@ -63,7 +66,8 @@ cApplication* g_gwsMain = NULL;
  */
 cApplication::cApplication() :
     m_skin(NULL),
-    m_mainWindow(NULL)
+    m_mainWindow(NULL),
+    m_libraryMode(false)
 {
     if (g_gwsMain != NULL)
     {
@@ -74,7 +78,105 @@ cApplication::cApplication() :
 
 cApplication::~cApplication()
 {
+    // A library mode application that forgot shutdown()
+    if (m_libraryMode)
+        shutdown();
     g_gwsMain = NULL;
+}
+
+bool cApplication::initialize(int argc, const char** argv)
+{
+    (void)argc;
+    (void)argv;
+
+    if (m_libraryMode)
+        XSTL_THROW(cGwsException, GWS_ERROR_APPLICATION_INIT);
+
+    // Opens the connection (or joins the one of this process). The application
+    // owns it from now on: cGwsLibrary::shutdown() keeps it open.
+    cGwsLibrary::init();
+    cGwsLibraryOs::setApplicationMode(true);
+    m_libraryMode = true;
+
+    bool started = false;
+    XSTL_TRY
+    {
+        openDisplay();
+        createSkin();
+        started = initInstance();
+    }
+    XSTL_CATCH(cException& e)
+    {
+        e.print();
+        started = false;
+    }
+    XSTL_CATCH(...)
+    {
+        TRACE(GWS_TRACE_LEVEL, XSTL_STRING("cApplication::initialize: unknown exception"));
+        started = false;
+    }
+
+    if (!started)
+    {
+        shutdown();
+        return false;
+    }
+    return true;
+}
+
+void cApplication::shutdown()
+{
+    if (!m_libraryMode)
+        return;
+    m_libraryMode = false;
+
+    XSTL_TRY
+    {
+        exitInstance();
+    }
+    XSTL_CATCH(cException& e)
+    {
+        e.print();
+    }
+    XSTL_CATCH(...)
+    {
+        TRACE(GWS_TRACE_LEVEL, XSTL_STRING("cApplication::shutdown: unknown exception"));
+    }
+
+    // The windows go first, while the connection is still open
+    m_mainWindow = cSmartPtr<cWnd>();
+    cGwsLibrary::shutdown();
+    cGwsLibraryOs::setApplicationMode(false);
+}
+
+uint32 cApplication::pumpEvents(bool wait, uint32 timeoutMs)
+{
+    return cGwsLibrary::pumpEvents(wait, timeoutMs);
+}
+
+bool cApplication::hasPendingEvents()
+{
+    return cGwsLibrary::hasPendingEvents();
+}
+
+int cApplication::getPollFd()
+{
+    return cGwsLibrary::getPollFd();
+}
+
+int cApplication::getWakeupFd()
+{
+    return cGwsLibrary::getWakeupFd();
+}
+
+bool cApplication::isQuitRequested() const
+{
+    return cGwsLibraryOs::quitRequested();
+}
+
+bool cApplication::isLibraryMode() const
+{
+    return m_libraryMode;
 }
 
 void cApplication::messageBox(const cString& caption,
