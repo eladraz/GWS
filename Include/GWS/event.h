@@ -112,7 +112,14 @@ enum GwsEventType
     // Image surfaces: the surface was minimized / maximized / restored (state in 'flags').
     GWS_EVENT_STATE = 18,
     // Clipboard: a selection request or notification.
-    GWS_EVENT_SELECTION = 19
+    GWS_EVENT_SELECTION = 19,
+
+    // Clipboard: a request was answered. requestId names the request; the
+    // reply (data, targets or failure) is taken with cGwsLibrary::takeClipboardReply().
+    GWS_EVENT_CLIPBOARD_DATA = 20,
+    // Clipboard: another client took the CLIPBOARD or PRIMARY selection that this process
+    // owned (the data was dropped). selection is the GwsClipboardSelection.
+    GWS_EVENT_CLIPBOARD_LOST = 21
 };
 
 /*
@@ -258,6 +265,11 @@ struct cGwsEvent
     uint32 textLength;
     char text[GWS_EVENT_TEXT_SIZE];
 
+    // CLIPBOARD_DATA: the id of the request. CLIPBOARD_LOST: zero.
+    uint32 requestId;
+    // CLIPBOARD_DATA and CLIPBOARD_LOST: the GwsClipboardSelection.
+    uint32 selection;
+
     /*
      * Zero every field.
      */
@@ -274,6 +286,7 @@ struct cGwsEvent
         textLength = 0;
         for (uint32 i = 0; i < GWS_EVENT_TEXT_SIZE; i++)
             text[i] = 0;
+        requestId = selection = 0;
     }
 };
 

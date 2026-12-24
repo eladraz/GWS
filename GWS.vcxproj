@@ -203,6 +203,9 @@
     <ClCompile Include="$(GWS_PATH)\Source\GWS\imageBackend.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\imageBackendSurfaces.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\imageBackendCompose.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\imageBackendClipboard.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\clipboard.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\clipboardRequest.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\imageBackendInput.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\script.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\scriptRunner.cpp" />
@@ -282,6 +285,7 @@
     <ClInclude Include="$(GWS_PATH)\Include\GWS\libraryOs.h" />
     <ClInclude Include="$(GWS_PATH)\Source\GWS\imageBackendState.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\script.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\clipboard.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\listbox.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\mainwnd.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\menu.h" />

@@ -74,6 +74,7 @@
 #include "xStl/types.h"
 #include "xStl/data/string.h"
 #include "GWS/gwsdef.h"
+#include "GWS/clipboard.h"
 #include "GWS/color.h"
 #include "GWS/rect.h"
 #include "GWS/font.h"
@@ -239,6 +240,41 @@ void x11ClearQuit();
  */
 bool x11IsDisplayOpen();
 void x11CloseDisplay();
+
+/*
+ * Clipboard, implemented in UnixOS/x11_clipboard.cpp: the event hook of the dispatcher
+ * (true when the event was a selection event of the library's hidden window), the request timeout
+ * (called by the pump) and the release of the selections (library close, before the connection closes).
+ */
+bool x11ClipboardEvent(const XEvent& event);
+void x11ClipboardTick();
+void x11ClipboardClose();
+// The earliest deadline of a clipboard request or transfer (false if none)
+bool x11ClipboardNextDue(uint64& dueMs);
+void x11ClipOwnerTick();
+bool x11ClipOwnerNextDue(uint64& dueMs);
+
+// The clipboard state shared by x11_clipboard.cpp (requestor) and x11_clipboardOwner.cpp (owner)
+struct x11ClipAtoms
+{
+    Atom clipboard;
+    Atom targets;
+    Atom incr;
+    Atom timestamp;
+    Atom multiple;
+};
+// The hidden window (None until the first clipboard use) and the selections this process claims
+extern Window g_clipWindow;
+extern bool   g_clipClaimed[2];
+x11ClipAtoms& x11ClipAtomsOf(Display* display);
+Atom x11ClipSelectionAtom(Display* display, GwsClipboardSelection selection);
+bool x11ClipSelectionOf(Display* display, Atom atom, GwsClipboardSelection& selection);
+Atom x11ClipAtomOf(Display* display, const cString& name);
+cString x11ClipNameOf(Display* display, Atom atom);
+Window x11ClipEnsureWindow();
+void x11ClipOnSelectionNotify(const XSelectionEvent& event);
+bool x11ClipOnIncrChunk(const XPropertyEvent& event);
+void x11ClipForgetRequests();
 
 /*
  * The caption helpers of top-level windows (x11_wnd.cpp): WM_NAME and

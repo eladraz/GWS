@@ -67,6 +67,7 @@
 #include "xStl/data/string.h"
 #include "GWS/event.h"
 #include "GWS/cursor.h"
+#include "GWS/clipboard.h"
 
 /*
  * The value of the timeout argument of the pump that means "no limit".
@@ -518,6 +519,54 @@ public:
 
     // The cursor set on a surface (GWS_NO_CURSOR: the default). Throws GWS_ERROR_BAD_SURFACE.
     static GwsCursor getSurfaceCursor(GwsSurfaceId surface);
+
+    ////////////////////////////////////////////////////////////////////////
+    // Clipboard and primary selection (see GWS/clipboard.h)
+
+    /*
+     * Become the owner of a selection with 'items' (one item per target name; the
+     * library keeps its own copy, so the caller's buffers may go). The data is served
+     * to other clients (and to the image backend's requests) until another client takes
+     * the selection (GWS_EVENT_CLIPBOARD_LOST) or releaseClipboard() is called. Text items
+     * are converted on demand: UTF8_STRING <-> STRING. Throws GWS_ERROR_NOT_INITIALIZED
+     * and GWS_ERROR_UNSUPPORTED for an unknown selection.
+     */
+    static void setClipboardData(GwsClipboardSelection selection, const cArray<cGwsClipboardItem>& items);
+
+    // Give up the selection this process owns (no effect if it is not the owner).
+    static void releaseClipboard(GwsClipboardSelection selection);
+
+    // true while this process owns the selection (set by setClipboardData, cleared by the loss).
+    static bool ownsClipboard(GwsClipboardSelection selection);
+
+    /*
+     * Asynchronous requests. The return value is the request id (never 0). The answer is a
+     * GWS_EVENT_CLIPBOARD_DATA event with that id, produced by a pump (pumpEvents, waitEvent);
+     * take it with takeClipboardReply(). requestClipboardTargets asks for "TARGETS" (the reply
+     * has 'targets'); requestClipboardData asks for one target name (the reply has 'bytes').
+     */
+    static uint32 requestClipboardTargets(GwsClipboardSelection selection);
+    static uint32 requestClipboardData(GwsClipboardSelection selection, const cString& target);
+
+    /*
+     * Remove the reply of a request from the library and the CLIPBOARD_DATA event of it from
+     * the queue. Returns false when the reply has not arrived yet (or was already taken).
+     */
+    static bool takeClipboardReply(uint32 requestId, cGwsClipboardReply& reply);
+
+    /*
+     * Blocking helper: pumps the library until the reply of 'requestId' arrives or
+     * 'timeoutMs' elapsed (library clock). Other events stay in the queue. Returns false on
+     * timeout (the late answer is then dropped). The reply's 'ok' tells a failure apart.
+     */
+    static bool waitClipboardReply(uint32 requestId, cGwsClipboardReply& reply, uint32 timeoutMs);
+
+    // Blocking convenience: requestClipboardTargets + waitClipboardReply.
+    static bool getClipboardTargets(GwsClipboardSelection selection, cGwsClipboardReply& reply,
+                                    uint32 timeoutMs);
+    // Blocking convenience: requestClipboardData + waitClipboardReply.
+    static bool getClipboardData(GwsClipboardSelection selection, const cString& target,
+                                 cGwsClipboardReply& reply, uint32 timeoutMs);
 
 private:
     // Static class only.

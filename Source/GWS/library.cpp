@@ -418,6 +418,39 @@ bool cGwsLibrary::init(const cString& displayName)
     return true;
 }
 
+/*
+ * Remove the queued CLIPBOARD_DATA events of a request, keeping the order of the others.
+ */
+void cGwsLibraryOs::dropClipboardEvent(uint32 requestId)
+{
+    if (g_queue == NULL)
+        return;
+
+    cArray<cGwsEvent>& queue = *g_queue;
+    uint32 out = g_queueHead;
+    for (uint32 in = g_queueHead; in < queue.getSize(); in++)
+    {
+        const cGwsEvent& event = queue[in];
+        bool drop = (event.type == GWS_EVENT_CLIPBOARD_DATA) && (event.requestId == requestId);
+        if (!drop)
+        {
+            if (out != in)
+                queue[out] = queue[in];
+            out++;
+        }
+    }
+
+    if (out == g_queueHead)
+    {
+        queue.changeSize(0);
+        g_queueHead = 0;
+    }
+    else
+    {
+        queue.changeSize(out);
+    }
+}
+
 void cGwsLibrary::shutdown()
 {
     if (g_initialized)
@@ -470,6 +503,9 @@ void cGwsLibrary::shutdown()
             }
             g_cursors->changeSize(0);
         }
+
+        // The owned selections and the replies of the clipboard are forgotten
+        cGwsLibraryOs::clipboardReset();
 
         g_initialized = false;
         // The backend state of a cApplication stays until cApplication::shutdown()

@@ -179,6 +179,15 @@
     <ClCompile Include="$(GWS_PATH)\Source\GWS\imageBackendCompose.cpp">
       <Filter>Source Files\GWS</Filter>
     </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\imageBackendClipboard.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\clipboard.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\clipboardRequest.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
     <ClCompile Include="$(GWS_PATH)\Source\GWS\imageBackendInput.cpp">
       <Filter>Source Files\GWS</Filter>
     </ClCompile>
@@ -392,6 +401,9 @@
       <Filter>Header Files\GWS</Filter>
     </ClInclude>
     <ClInclude Include="$(GWS_PATH)\Include\GWS\cursor.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\clipboard.h">
       <Filter>Header Files\GWS</Filter>
     </ClInclude>
     <ClInclude Include="$(GWS_PATH)\Include\GWS\script.h">

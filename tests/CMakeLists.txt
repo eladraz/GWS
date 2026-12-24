@@ -137,6 +137,7 @@ set(GWS_TEST_SOURCES
 	test_imageFont.cpp
 	test_imageBackend.cpp
 	test_imageBackendApi.cpp
+	test_clipboardImage.cpp
 	test_libraryApi.cpp
 	test_motifMetrics.cpp
 	test_motifPaintApi.cpp
@@ -155,6 +156,8 @@ if(GWS_BACKEND STREQUAL "X11")
 	list(APPEND GWS_TEST_SOURCES test_imageSurface.cpp)
 	list(APPEND GWS_TEST_SOURCES test_popup.cpp)
 	list(APPEND GWS_TEST_SOURCES test_cursorX11.cpp)
+	list(APPEND GWS_TEST_SOURCES test_clipboardX11.cpp)
+	list(APPEND GWS_TEST_SOURCES test_clipboardX11Owner.cpp)
 endif()
 add_executable(gws_tests ${GWS_TEST_SOURCES})
 target_link_libraries(gws_tests ${GWS_LIB} ${VISION_LIB} ${XSTL_LIB} ${CMAKE_THREAD_LIBS_INIT} ${GWS_PLATFORM_LIBS})

@@ -513,6 +513,9 @@ static void x11RawWindowEvent(XEvent& event, bool repeat)
  */
 static void x11DispatchEvent(XEvent& event, bool repeat)
 {
+    // The clipboard: selection events of the library's hidden window
+    if (x11ClipboardEvent(event))
+        return;
     // Native surfaces (library mode) are queued, not dispatched to a cWnd
     if (x11TranslateSurfaceEvent(event, repeat))
         return;
@@ -915,6 +918,7 @@ static uint32 x11PumpOnce(Display* display)
     uint32 handled = x11PumpEvents(display);
     if (g_x11Quit)
         return handled;
+    x11ClipboardTick();
     handled += x11ProcessWakeUp();
     handled += x11DispatchTimers();
     if (g_x11Quit)
@@ -952,6 +956,17 @@ static void x11WaitForActivity(Display* display, uint32 blockMs)
         if (!hasTimeout || (untilTimer < wait))
         {
             wait = untilTimer;
+            hasTimeout = true;
+        }
+    }
+    uint64 clipDue = 0;
+    if (x11ClipboardNextDue(clipDue))
+    {
+        uint64 now = cGwsLibrary::nowMs();
+        uint64 untilClip = (clipDue > now) ? (clipDue - now) : 0;
+        if (!hasTimeout || (untilClip < wait))
+        {
+            wait = untilClip;
             hasTimeout = true;
         }
     }

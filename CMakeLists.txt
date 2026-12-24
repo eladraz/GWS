@@ -121,6 +121,9 @@ list(APPEND GWS_LIB_FILES
 	Source/GWS/imageBackend.cpp
 	Source/GWS/imageBackendSurfaces.cpp
 	Source/GWS/imageBackendCompose.cpp
+	Source/GWS/imageBackendClipboard.cpp
+	Source/GWS/clipboard.cpp
+	Source/GWS/clipboardRequest.cpp
 	Source/GWS/imageBackendInput.cpp
 	Source/GWS/script.cpp
 	Source/GWS/scriptRunner.cpp
@@ -221,6 +224,8 @@ else()
 		Source/GWS/UnixOS/x11_pixmap.cpp
 		Source/GWS/UnixOS/x11_shapedc.cpp
 		Source/GWS/UnixOS/x11_library.cpp
+		Source/GWS/UnixOS/x11_clipboard.cpp
+		Source/GWS/UnixOS/x11_clipboardOwner.cpp
 	)
 	set(GWS_PLATFORM_LIBS X11::X11)
 endif()

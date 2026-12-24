@@ -242,6 +242,7 @@ void cGwsImageBackend::open(const cGwsImageOptions& options, bool& shared)
 
 void cGwsImageBackend::close()
 {
+    imageClipboardReset();
     imageDropSurfaces();
     g_active = false;
     g_wakeRequested = false;
@@ -249,15 +250,19 @@ void cGwsImageBackend::close()
 
 uint32 cGwsImageBackend::pump(uint32)
 {
-    if (!g_active || !g_wakeRequested)
+    if (!g_active)
         return 0;
+    // The clipboard requests are answered first
+    uint32 handled = imageClipboardAnswer();
+    if (!g_wakeRequested)
+        return handled;
     g_wakeRequested = false;
     cGwsEvent event;
     event.clear();
     event.type = GWS_EVENT_WAKEUP;
     event.timeMs = cGwsLibrary::nowMs();
     cGwsLibraryOs::queueNative(event);
-    return 1;
+    return handled + 1;
 }
 
 bool cGwsImageBackend::hasPending()

@@ -236,6 +236,12 @@ public:
     static void destroyCursor(GwsCursor cursor);
     static void setSurfaceCursor(GwsSurfaceId surface, GwsCursor cursor);
     static GwsCursor getSurfaceCursor(GwsSurfaceId surface);
+    // Clipboard: the data lives in the portable state; a request is queued and answered by pump().
+    static void clipboardOwn(GwsClipboardSelection selection);
+    static void clipboardRelease(GwsClipboardSelection selection);
+    static void clipboardRequest(uint32 requestId, GwsClipboardSelection selection, const cString& target);
+    // Test hook: another client took the selection, as the X11 SelectionClear does (GWS_EVENT_CLIPBOARD_LOST).
+    static void loseClipboard(GwsClipboardSelection selection);
 
     ////////////////////////////////////////////////////////////////////////
     // Inspection and composition (all throw GWS_ERROR_NOT_INITIALIZED when the backend is not active)

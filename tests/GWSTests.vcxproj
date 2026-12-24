@@ -174,6 +174,7 @@
     <ClCompile Include="test_cursorImage.cpp" />
     <ClCompile Include="test_imageBackend.cpp" />
     <ClCompile Include="test_imageBackendApi.cpp" />
+    <ClCompile Include="test_clipboardImage.cpp" />
     <ClCompile Include="test_libraryApi.cpp" />
     <ClCompile Include="test_motifMetrics.cpp" />
     <ClCompile Include="test_motifPaintApi.cpp" />
@@ -192,6 +193,14 @@
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="test_cursorX11.cpp">
+      <!-- X11 only: the runtime tests drive an X server (see tests/CMakeLists.txt) -->
+      <ExcludedFromBuild>true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="test_clipboardX11.cpp">
+      <!-- X11 only: the runtime tests drive an X server (see tests/CMakeLists.txt) -->
+      <ExcludedFromBuild>true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="test_clipboardX11Owner.cpp">
       <!-- X11 only: the runtime tests drive an X server (see tests/CMakeLists.txt) -->
       <ExcludedFromBuild>true</ExcludedFromBuild>
     </ClCompile>

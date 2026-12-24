@@ -102,5 +102,9 @@ void imageStackChanged();
 void imageSurfaceDestroyed(GwsSurfaceId surface);
 // Reset the input state (called by imageDropSurfaces)
 void imageInputReset();
+// Answer the queued clipboard requests; returns how many were answered
+uint32 imageClipboardAnswer();
+// Forget the queued clipboard requests (close)
+void imageClipboardReset();
 
 #endif // __TBA_STL_GWS_IMAGEBACKENDSTATE_H

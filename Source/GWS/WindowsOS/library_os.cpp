@@ -242,3 +242,24 @@ void cGwsLibraryOs::ungrabInput()
     GWS_IMAGE_FORWARD(ungrabInput());
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
 }
+
+/////////////////////////////////////////////////////////////////////////////
+// Clipboard: compile-only stubs, the portable state is in clipboard.cpp
+
+void cGwsLibraryOs::clipboardOwn(GwsClipboardSelection selection)
+{
+    GWS_IMAGE_FORWARD(clipboardOwn(selection));
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+void cGwsLibraryOs::clipboardRelease(GwsClipboardSelection selection)
+{
+    GWS_IMAGE_FORWARD(clipboardRelease(selection));
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+void cGwsLibraryOs::clipboardRequest(uint32 requestId, GwsClipboardSelection selection, const cString& target)
+{
+    GWS_IMAGE_FORWARD(clipboardRequest(requestId, selection, target));
+    XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}

@@ -688,6 +688,8 @@ void cGwsLibraryOs::open(const cString& displayName, bool& shared)
 void cGwsLibraryOs::close()
 {
     GWS_IMAGE_FORWARD(close());
+    // The selections are given up while the connection is still open
+    x11ClipboardClose();
     g_x11SideButtons = 0;
     if (g_x11PipeRead >= 0)
         ::close(g_x11PipeRead);

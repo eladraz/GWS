@@ -88,6 +88,41 @@ public:
     // installs its virtual clock in open() only when the program did not install one.
     static cGwsClock* getClock();
 
+    /*
+     * Clipboard. Portable helpers, implemented in Source/GWS/clipboard.cpp (the state of
+     * the owned selections and of the replies lives there, for every backend):
+     *   clipboardReply        - a backend's answer to a request: stored for takeClipboardReply and
+     *                           announced with GWS_EVENT_CLIPBOARD_DATA (dropped when abandoned).
+     *   clipboardLost         - another client took a selection this process owned: forget the data
+     *                           and queue GWS_EVENT_CLIPBOARD_LOST.
+     *   clipboardOwnedBytes   - the bytes this process serves for a target of an owned selection
+     *                           (exact item or UTF8_STRING <-> STRING conversion); false if none.
+     *   clipboardOwnedTargets - the targets of an owned selection, "TARGETS" included; empty if none.
+     *   clipboardReset        - forget the owned selections and the replies (shutdown); calls
+     *                           clipboardRequestReset for the replies.
+     *   clipboardRequestReset - forget the replies and the abandoned requests (clipboardRequest.cpp).
+     *   dropClipboardEvent    - remove the queued CLIPBOARD_DATA event of a request (library.cpp).
+     */
+    static void clipboardReply(const cGwsClipboardReply& reply);
+    static void clipboardLost(GwsClipboardSelection selection);
+    static bool clipboardOwnedBytes(GwsClipboardSelection selection, const cString& target,
+                                    cArray<uint8>& bytes);
+    static void clipboardOwnedTargets(GwsClipboardSelection selection, cArray<cString>& targets);
+    static void clipboardReset();
+    static void clipboardRequestReset();
+    static void dropClipboardEvent(uint32 requestId);
+
+    /*
+     * Clipboard seam: the per backend part. clipboardOwn is called after the items of a
+     * selection were stored (the backend claims the selection), clipboardRelease when the owner
+     * gives it up. clipboardRequest asks the window system for a target; the answer arrives later
+     * through clipboardReply (an asynchronous request, answered in a pump). Throws
+     * GWS_ERROR_UNSUPPORTED on a backend without a clipboard.
+     */
+    static void clipboardOwn(GwsClipboardSelection selection);
+    static void clipboardRelease(GwsClipboardSelection selection);
+    static void clipboardRequest(uint32 requestId, GwsClipboardSelection selection, const cString& target);
+
     // Monotonic host clock in milliseconds (implemented once in library.cpp, the default
     // clock of cGwsLibrary::nowMs()).
     static uint64 hostNowMs();
