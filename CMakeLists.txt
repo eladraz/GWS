@@ -133,6 +133,7 @@ list(APPEND GWS_LIB_FILES
 	Source/GWS/point.cpp
 	Source/GWS/rect.cpp
 	Source/GWS/skin.cpp
+	Source/GWS/skinDC.cpp
 	Source/GWS/view.cpp
 	Source/GWS/wnd.cpp
 )
@@ -155,6 +156,13 @@ list(APPEND GWS_LIB_FILES
 	Source/GWS/MotifStyle/editbox.cpp
 	Source/GWS/MotifStyle/listbox.cpp
 	Source/GWS/MotifStyle/mainwnd.cpp
+	Source/GWS/MotifStyle/motifMetrics.cpp
+	Source/GWS/MotifStyle/motifPalette.cpp
+	Source/GWS/MotifStyle/motifPaintBasic.cpp
+	Source/GWS/MotifStyle/motifPaintButtons.cpp
+	Source/GWS/MotifStyle/motifPaintCaption.cpp
+	Source/GWS/MotifStyle/motifPaintScroll.cpp
+	Source/GWS/MotifStyle/motifPaintTools.cpp
 	Source/GWS/MotifStyle/pixmapControl.cpp
 	Source/GWS/MotifStyle/scrollbar.cpp
 	Source/GWS/MotifStyle/scrollbarButtons.cpp

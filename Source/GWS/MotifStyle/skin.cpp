@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2000-2007, Elad Raz. All rights reserved.
+ * Copyright (c) 2000-2026, Elad Raz. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions

@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2000-2007, Elad Raz. All rights reserved.
+ * Copyright (c) 2000-2026, Elad Raz. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -55,6 +55,7 @@
 #include "GWS/textControl.h"
 #include "GWS/pixmapControl.h"
 #include "GWS/mainwnd.h"
+#include "GWS/MotifStyle/motifPaint.h"
 
 /*
  * class cMotifSkin
@@ -140,6 +141,10 @@ public:
                             uint32          messageFlags);
 
 public:
+    // The Motif painters of this skin: the palette and the metrics the painters draw with.
+    cMotifPainter& getPainter() { return m_painter; }
+    const cMotifPainter& getPainter() const { return m_painter; }
+
     // Public members
 
     /* Caret attributes */
@@ -149,6 +154,10 @@ public:
     guint m_caretCY;
     // The default blinking of the caret in milliseconds
     guint m_caretBlink;
+
+private:
+    // The painters of getPainter()
+    cMotifPainter m_painter;
 };
 
 // Calculate the width of the scrolling longest character ('m')

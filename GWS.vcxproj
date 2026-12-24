@@ -168,6 +168,14 @@
     <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\skin.cpp">
       <ObjectFileName>$(IntDir)MotifStyle_skin.obj</ObjectFileName>
     </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifMetrics.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifPalette.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifPaintBasic.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifPaintButtons.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifPaintCaption.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifPaintScroll.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifPaintTools.cpp" />
+    <ClInclude Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifPaintInternal.h" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\textControl.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\HashWindowFunc.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\library_os.cpp" />
@@ -211,6 +219,7 @@
     <ClCompile Include="$(GWS_PATH)\Source\GWS\point.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\rect.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\skin.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\skinDC.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\view.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\wnd.cpp" />
   </ItemGroup>
@@ -230,6 +239,10 @@
     <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\scrollbar.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\scrollbarButtons.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\skin.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\skinDC.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\motifPalette.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\motifPaint.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\motifMetrics.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\textControl.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\WindowsOS\HashWindowFunc.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\WindowsOS\app_win_os_msg.h" />

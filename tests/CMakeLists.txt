@@ -138,8 +138,17 @@ set(GWS_TEST_SOURCES
 	test_imageBackend.cpp
 	test_imageBackendApi.cpp
 	test_libraryApi.cpp
+	test_motifMetrics.cpp
+	test_motifPaintApi.cpp
+	test_motifPaintBars.cpp
+	test_motifPaintBasic.cpp
+	test_motifPaintControls.cpp
+	test_motifPaintGolden.cpp
+	test_motifPaintTools.cpp
+	test_motifPalette.cpp
 	test_point.cpp
-	test_rect.cpp)
+	test_rect.cpp
+	test_skinDC.cpp)
 # The library runtime tests drive an X server through a second connection (X11 only)
 if(GWS_BACKEND STREQUAL "X11")
 	list(APPEND GWS_TEST_SOURCES test_library.cpp)

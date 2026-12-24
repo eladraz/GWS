@@ -169,11 +169,20 @@
     <ClCompile Include="test_imageFont.cpp" />
     <ClCompile Include="test_point.cpp" />
     <ClCompile Include="test_rect.cpp" />
+    <ClCompile Include="test_skinDC.cpp" />
     <ClCompile Include="test_cursor.cpp" />
     <ClCompile Include="test_cursorImage.cpp" />
     <ClCompile Include="test_imageBackend.cpp" />
     <ClCompile Include="test_imageBackendApi.cpp" />
     <ClCompile Include="test_libraryApi.cpp" />
+    <ClCompile Include="test_motifMetrics.cpp" />
+    <ClCompile Include="test_motifPaintApi.cpp" />
+    <ClCompile Include="test_motifPaintBars.cpp" />
+    <ClCompile Include="test_motifPaintBasic.cpp" />
+    <ClCompile Include="test_motifPaintControls.cpp" />
+    <ClCompile Include="test_motifPaintGolden.cpp" />
+    <ClCompile Include="test_motifPaintTools.cpp" />
+    <ClCompile Include="test_motifPalette.cpp" />
     <ClCompile Include="test_imageSurface.cpp">
       <!-- X11 only: the runtime tests drive an X server (see tests/CMakeLists.txt) -->
       <ExcludedFromBuild>true</ExcludedFromBuild>

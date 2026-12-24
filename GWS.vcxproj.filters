@@ -80,6 +80,30 @@
     <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\skin.cpp">
       <Filter>Source Files\GWS\MotifStyle</Filter>
     </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifMetrics.cpp">
+      <Filter>Source Files\GWS\MotifStyle</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifPalette.cpp">
+      <Filter>Source Files\GWS\MotifStyle</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifPaintBasic.cpp">
+      <Filter>Source Files\GWS\MotifStyle</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifPaintButtons.cpp">
+      <Filter>Source Files\GWS\MotifStyle</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifPaintCaption.cpp">
+      <Filter>Source Files\GWS\MotifStyle</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifPaintScroll.cpp">
+      <Filter>Source Files\GWS\MotifStyle</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifPaintTools.cpp">
+      <Filter>Source Files\GWS\MotifStyle</Filter>
+    </ClCompile>
+    <ClInclude Include="$(GWS_PATH)\Source\GWS\MotifStyle\motifPaintInternal.h">
+      <Filter>Source Files\GWS\MotifStyle</Filter>
+    </ClInclude>
     <ClCompile Include="$(GWS_PATH)\Source\GWS\MotifStyle\textControl.cpp">
       <Filter>Source Files\GWS\MotifStyle</Filter>
     </ClCompile>
@@ -194,6 +218,9 @@
     <ClCompile Include="$(GWS_PATH)\Source\GWS\skin.cpp">
       <Filter>Source Files\GWS</Filter>
     </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\skinDC.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
     <ClCompile Include="$(GWS_PATH)\Source\GWS\view.cpp">
       <Filter>Source Files\GWS</Filter>
     </ClCompile>
@@ -245,6 +272,18 @@
       <Filter>Header Files\GWS\MotifStyle</Filter>
     </ClInclude>
     <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\skin.h">
+      <Filter>Header Files\GWS\MotifStyle</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\skinDC.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\motifPalette.h">
+      <Filter>Header Files\GWS\MotifStyle</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\motifPaint.h">
+      <Filter>Header Files\GWS\MotifStyle</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\motifMetrics.h">
       <Filter>Header Files\GWS\MotifStyle</Filter>
     </ClInclude>
     <ClInclude Include="$(GWS_PATH)\Include\GWS\MotifStyle\textControl.h">
