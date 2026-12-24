@@ -52,6 +52,8 @@
 #include "GWS/event.h"
 #include "GWS/library.h"
 #include "GWS/libraryOs.h"
+#include "GWS/skinPainter.h"
+#include "GWS/imageBackend.h"
 
 /////////////////////////////////////////////////////////////////////////////
 // State. Allocated on first use and never freed (like the backend registries),
@@ -218,6 +220,133 @@ static void requireSurface(GwsSurfaceId surface)
     requireInitialized();
     if (!isLiveSurface(surface))
         XSTL_THROW(cGwsException, GWS_ERROR_BAD_SURFACE);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+// The per surface record of the portable state: the creation flags, the owner, the size
+// hints and the damage. Created with the surface, freed with it and by shutdown().
+
+struct cGwsSurfaceInfo
+{
+    cGwsSurfaceInfo() : id(GWS_NO_SURFACE), flags(0), transientFor(GWS_NO_SURFACE),
+                        minWidth(0), minHeight(0), maxWidth(0), maxHeight(0) {}
+
+    GwsSurfaceId id;
+    uint32 flags;
+    GwsSurfaceId transientFor;
+    uint32 minWidth;
+    uint32 minHeight;
+    uint32 maxWidth;
+    uint32 maxHeight;
+    cArray<cGwsDamageRect> damage;
+};
+
+static cArray<cGwsSurfaceInfo*>*     g_surfaceInfo = NULL;
+
+static cArray<cGwsSurfaceInfo*>& surfaceInfoArray()
+{
+    if (g_surfaceInfo == NULL)
+        g_surfaceInfo = new cArray<cGwsSurfaceInfo*>();
+    return *g_surfaceInfo;
+}
+
+static cGwsSurfaceInfo* findSurfaceInfo(GwsSurfaceId surface)
+{
+    if (g_surfaceInfo == NULL)
+        return NULL;
+    for (uint32 i = 0; i < g_surfaceInfo->getSize(); i++)
+    {
+        if ((*g_surfaceInfo)[i]->id == surface)
+            return (*g_surfaceInfo)[i];
+    }
+    return NULL;
+}
+
+// The record of a live surface (requireSurface must have passed)
+static cGwsSurfaceInfo& requireSurfaceInfo(GwsSurfaceId surface)
+{
+    cGwsSurfaceInfo* info = findSurfaceInfo(surface);
+    if (info == NULL)
+        XSTL_THROW(cGwsException, GWS_ERROR_BAD_SURFACE);
+    return *info;
+}
+
+static void freeSurfaceInfo(GwsSurfaceId surface)
+{
+    if (g_surfaceInfo == NULL)
+        return;
+    cArray<cGwsSurfaceInfo*>& infos = *g_surfaceInfo;
+    for (uint32 i = 0; i < infos.getSize(); i++)
+    {
+        if (infos[i]->id == surface)
+        {
+            delete infos[i];
+            infos[i] = infos[infos.getSize() - 1];
+            infos.changeSize(infos.getSize() - 1);
+            return;
+        }
+    }
+}
+
+static void freeAllSurfaceInfo()
+{
+    if (g_surfaceInfo == NULL)
+        return;
+    for (uint32 i = 0; i < g_surfaceInfo->getSize(); i++)
+        delete (*g_surfaceInfo)[i];
+    g_surfaceInfo->changeSize(0);
+}
+
+// true when the rectangles touch or overlap (a shared edge counts)
+static bool damageTouches(const cGwsDamageRect& a, const cGwsDamageRect& b)
+{
+    return (a.x <= b.x + b.width) && (b.x <= a.x + a.width) &&
+           (a.y <= b.y + b.height) && (b.y <= a.y + a.height);
+}
+
+static cGwsDamageRect damageUnion(const cGwsDamageRect& a, const cGwsDamageRect& b)
+{
+    cGwsDamageRect r;
+    int32 left = (a.x < b.x) ? a.x : b.x;
+    int32 top = (a.y < b.y) ? a.y : b.y;
+    int32 right = ((a.x + a.width) > (b.x + b.width)) ? (a.x + a.width) : (b.x + b.width);
+    int32 bottom = ((a.y + a.height) > (b.y + b.height)) ? (a.y + a.height) : (b.y + b.height);
+    r.x = left;
+    r.y = top;
+    r.width = right - left;
+    r.height = bottom - top;
+    return r;
+}
+
+// Add 'rect' to the kept list: merge with every touching rectangle (repeatedly, the union may touch others)
+static void damageAdd(cArray<cGwsDamageRect>& list, cGwsDamageRect rect)
+{
+    if ((rect.width <= 0) || (rect.height <= 0))
+        return;
+    bool merged = true;
+    while (merged)
+    {
+        merged = false;
+        for (uint32 i = 0; i < list.getSize(); i++)
+        {
+            if (damageTouches(list[i], rect))
+            {
+                rect = damageUnion(list[i], rect);
+                list.remove(i);
+                merged = true;
+                break;
+            }
+        }
+    }
+    list.append(rect);
+    if (list.getSize() > GWS_DAMAGE_MAX_RECTS)
+    {
+        cGwsDamageRect all = list[0];
+        for (uint32 i = 1; i < list.getSize(); i++)
+            all = damageUnion(all, list[i]);
+        list.changeSize(1);
+        list[0] = all;
+    }
 }
 
 static uint32 queuedCount()
@@ -482,6 +611,7 @@ void cGwsLibrary::shutdown()
             }
         }
         surfaces.changeSize(0);
+        freeAllSurfaceInfo();
         if (g_disabled != NULL)
             g_disabled->changeSize(0);
         timerArray().changeSize(0);
@@ -737,6 +867,11 @@ GwsSurfaceId cGwsLibrary::createSurface(const cGwsSurfaceParams& params)
     g_nextSurfaceId++;
     cGwsLibraryOs::createSurface(id, params);
     surfaceArray().append(id);
+    cGwsSurfaceInfo* info = new cGwsSurfaceInfo();
+    info->id = id;
+    info->flags = params.flags;
+    info->transientFor = params.transientFor;
+    surfaceInfoArray().append(info);
     return id;
 }
 
@@ -750,6 +885,7 @@ void cGwsLibrary::destroySurface(GwsSurfaceId surface)
     }
     if (g_disabled != NULL)
         removeId(*g_disabled, surface);
+    freeSurfaceInfo(surface);
     cGwsLibraryOs::destroySurface(surface);
 
     cArray<GwsSurfaceId>& surfaces = surfaceArray();
@@ -814,6 +950,7 @@ void cGwsLibrary::setSurfaceTransientFor(GwsSurfaceId surface, GwsSurfaceId owne
     if ((owner != GWS_NO_SURFACE) && !isLiveSurface(owner))
         XSTL_THROW(cGwsException, GWS_ERROR_BAD_SURFACE);
     cGwsLibraryOs::setSurfaceTransientFor(surface, owner);
+    requireSurfaceInfo(surface).transientFor = owner;
 }
 
 void cGwsLibrary::setSurfaceEnabled(GwsSurfaceId surface, bool enabled)
@@ -931,6 +1068,11 @@ void cGwsLibrary::setSurfaceSizeLimits(GwsSurfaceId surface,
                                        uint32 maxWidth, uint32 maxHeight)
 {
     requireSurface(surface);
+    cGwsSurfaceInfo& info = requireSurfaceInfo(surface);
+    info.minWidth = minWidth;
+    info.minHeight = minHeight;
+    info.maxWidth = maxWidth;
+    info.maxHeight = maxHeight;
     cGwsLibraryOs::setSurfaceSizeLimits(surface, minWidth, minHeight, maxWidth, maxHeight);
 }
 
@@ -997,6 +1139,17 @@ GwsCursor cGwsLibrary::createCursorFromImage(const cRasterSurface& andMask, cons
     return cursor;
 }
 
+GwsCursor cGwsLibrary::createCursorFromArgb(uint32 width, uint32 height, const uint32* argb,
+                                            uint32 hotX, uint32 hotY)
+{
+    requireInitialized();
+    if (!cGwsImageBackend::isActive())
+        XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+    GwsCursor cursor = cGwsImageBackend::createCursorArgb(width, height, argb, hotX, hotY);
+    cursorArray().append(cursor);
+    return cursor;
+}
+
 void cGwsLibrary::destroyCursor(GwsCursor cursor)
 {
     requireInitialized();
@@ -1027,4 +1180,111 @@ GwsCursor cGwsLibrary::getSurfaceCursor(GwsSurfaceId surface)
 {
     requireSurface(surface);
     return cGwsLibraryOs::getSurfaceCursor(surface);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+// cGwsLibrary: window geometry, hints and damage for an X server
+
+static eGwsSkinKind g_frameSkin = GWS_SKIN_MOTIF;
+
+void cGwsLibrary::setFrameSkin(eGwsSkinKind kind)
+{
+    g_frameSkin = kind;
+}
+
+eGwsSkinKind cGwsLibrary::getFrameSkin()
+{
+    return g_frameSkin;
+}
+
+void cGwsLibrary::getSurfaceFrameExtents(GwsSurfaceId surface, cGwsFrameExtents& extents)
+{
+    requireSurface(surface);
+    cGwsSurfaceInfo& info = requireSurfaceInfo(surface);
+    extents = cGwsFrameExtents();
+    if ((info.flags & (GWS_SURFACE_BORDERLESS | GWS_SURFACE_POPUP)) != 0)
+        return;
+    cMotifPalette palette;
+    cMotifMetrics metrics;
+    gwsSkinDefaults(g_frameSkin, palette, metrics);
+    bool dialog = (info.transientFor != GWS_NO_SURFACE);
+    int32 border = ((info.flags & GWS_SURFACE_RESIZABLE) != 0 && !dialog) ? metrics.frameWidth : metrics.dlgFrameWidth;
+    int32 caption = dialog ? metrics.smallCaptionHeight : metrics.captionHeight;
+    extents.left = (uint32)border;
+    extents.right = (uint32)border;
+    extents.bottom = (uint32)border;
+    extents.top = (uint32)(border + caption);
+}
+
+void cGwsLibrary::getSurfaceSizeLimits(GwsSurfaceId surface,
+                                       uint32& minWidth, uint32& minHeight,
+                                       uint32& maxWidth, uint32& maxHeight)
+{
+    requireSurface(surface);
+    cGwsSurfaceInfo& info = requireSurfaceInfo(surface);
+    minWidth = info.minWidth;
+    minHeight = info.minHeight;
+    maxWidth = info.maxWidth;
+    maxHeight = info.maxHeight;
+}
+
+GwsSurfaceId cGwsLibrary::getSurfaceTransientFor(GwsSurfaceId surface)
+{
+    requireSurface(surface);
+    return requireSurfaceInfo(surface).transientFor;
+}
+
+void cGwsLibrary::addSurfaceDamage(GwsSurfaceId surface, int32 x, int32 y, int32 width, int32 height)
+{
+    requireSurface(surface);
+    cGwsDamageRect rect;
+    rect.x = x;
+    rect.y = y;
+    rect.width = width;
+    rect.height = height;
+    damageAdd(requireSurfaceInfo(surface).damage, rect);
+}
+
+void cGwsLibrary::getSurfaceDamage(GwsSurfaceId surface, cArray<cGwsDamageRect>& rects)
+{
+    requireSurface(surface);
+    rects = requireSurfaceInfo(surface).damage;
+}
+
+void cGwsLibrary::clearSurfaceDamage(GwsSurfaceId surface)
+{
+    requireSurface(surface);
+    requireSurfaceInfo(surface).damage.changeSize(0);
+}
+
+uint32 cGwsLibrary::presentSurfaceDamage(GwsSurfaceId surface, const uint8* bits, uint32 bytesPerLine)
+{
+    requireSurface(surface);
+    if (bits == NULL)
+        return 0;
+    // The rectangles are kept until they are all presented (a failing present keeps the rest)
+    cArray<cGwsDamageRect> rects;
+    rects = requireSurfaceInfo(surface).damage;
+    uint32 presented = 0;
+    for (uint32 i = 0; i < rects.getSize(); i++)
+    {
+        cGwsDamageRect rect = rects[i];
+        if (rect.x < 0)
+        {
+            rect.width += rect.x;
+            rect.x = 0;
+        }
+        if (rect.y < 0)
+        {
+            rect.height += rect.y;
+            rect.y = 0;
+        }
+        if ((rect.width <= 0) || (rect.height <= 0))
+            continue;
+        const uint8* source = bits + (uint32)rect.y * bytesPerLine + (uint32)rect.x * 4;
+        putSurfacePixels(surface, source, bytesPerLine, rect.x, rect.y, (uint32)rect.width, (uint32)rect.height);
+        presented++;
+    }
+    requireSurfaceInfo(surface).damage.changeSize(0);
+    return presented;
 }

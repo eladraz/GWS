@@ -65,9 +65,11 @@
 
 #include "xStl/types.h"
 #include "xStl/data/string.h"
+#include "xStl/data/array.h"
 #include "GWS/event.h"
 #include "GWS/cursor.h"
 #include "GWS/clipboard.h"
+#include "GWS/skinPainter.h"
 
 /*
  * The value of the timeout argument of the pump that means "no limit".
@@ -154,6 +156,33 @@ public:
     // one: it stays above it and is minimized with it. Used for owned windows.
     GwsSurfaceId transientFor;
 };
+
+/*
+ * The decorations around the client area of a surface (cGwsLibrary::getSurfaceFrameExtents), in pixels.
+ */
+struct cGwsFrameExtents
+{
+    cGwsFrameExtents() : left(0), right(0), top(0), bottom(0) {}
+    uint32 left;
+    uint32 right;
+    uint32 top;
+    uint32 bottom;
+};
+
+/*
+ * A damaged rectangle of a surface's client area (client coordinates).
+ */
+struct cGwsDamageRect
+{
+    cGwsDamageRect() : x(0), y(0), width(0), height(0) {}
+    int32 x;
+    int32 y;
+    int32 width;
+    int32 height;
+};
+
+// The most damage rectangles a surface keeps: more are merged into their bounding box.
+#define GWS_DAMAGE_MAX_RECTS  (8)
 
 /*
  * class cGwsLibrary
@@ -477,6 +506,55 @@ public:
                                uint32 width, uint32 height);
 
     ////////////////////////////////////////////////////////////////////////
+    // Window geometry, hints and damage for an X server
+
+    /*
+     * The skin whose metrics give the frame of the surfaces (getSurfaceFrameExtents). Default GWS_SKIN_MOTIF.
+     */
+    static void setFrameSkin(eGwsSkinKind kind);
+    static eGwsSkinKind getFrameSkin();
+
+    /*
+     * The decorations the skin puts around the client area of a surface: left, right and bottom are the
+     * frame width (frameWidth for a GWS_SURFACE_RESIZABLE surface, dlgFrameWidth otherwise); top is the frame
+     * width plus captionHeight. A transient surface (setSurfaceTransientFor) is a dialog: dlgFrameWidth on every
+     * side and smallCaptionHeight on top. GWS_SURFACE_BORDERLESS and GWS_SURFACE_POPUP have no frame (all zero).
+     * Throws GWS_ERROR_BAD_SURFACE. Computed from the skin metrics on every backend, so it is the frame a window server draws.
+     */
+    static void getSurfaceFrameExtents(GwsSurfaceId surface, cGwsFrameExtents& extents);
+
+    // The size limits set by setSurfaceSizeLimits() (0 = no limit). Throws GWS_ERROR_BAD_SURFACE.
+    static void getSurfaceSizeLimits(GwsSurfaceId surface,
+                                     uint32& minWidth, uint32& minHeight,
+                                     uint32& maxWidth, uint32& maxHeight);
+
+    // The owner set by createSurface() or setSurfaceTransientFor() (GWS_NO_SURFACE: none). Throws GWS_ERROR_BAD_SURFACE.
+    static GwsSurfaceId getSurfaceTransientFor(GwsSurfaceId surface);
+
+    /*
+     * Accumulate a damaged rectangle of the client area. Empty rectangles are ignored. A rectangle that
+     * touches or overlaps a kept one is merged into the bounding box of both, and at most GWS_DAMAGE_MAX_RECTS
+     * rectangles are kept (more are merged into one). Nothing is sent to the server: presentSurfaceDamage() does it.
+     * Throws GWS_ERROR_BAD_SURFACE.
+     */
+    static void addSurfaceDamage(GwsSurfaceId surface, int32 x, int32 y, int32 width, int32 height);
+
+    // The accumulated rectangles of a surface, in the order they were kept. Throws GWS_ERROR_BAD_SURFACE.
+    static void getSurfaceDamage(GwsSurfaceId surface, cArray<cGwsDamageRect>& rects);
+
+    // Forget the accumulated rectangles without presenting them. Throws GWS_ERROR_BAD_SURFACE.
+    static void clearSurfaceDamage(GwsSurfaceId surface);
+
+    /*
+     * Present the accumulated rectangles and clear them. 'bits' is the client raster of the surface
+     * (32 bpp BGRX, row 0 is the top of the client area, 'bytesPerLine' the row stride); each rectangle is
+     * copied with putSurfacePixels() (only that rectangle reaches the server or the image surface). Rectangles
+     * that leave the client area on the left or top are clipped to it. Returns the number of rectangles presented.
+     * A NULL 'bits' presents nothing and keeps the damage. Throws GWS_ERROR_BAD_SURFACE.
+     */
+    static uint32 presentSurfaceDamage(GwsSurfaceId surface, const uint8* bits, uint32 bytesPerLine);
+
+    ////////////////////////////////////////////////////////////////////////
     // Screen and pointer
 
     /*
@@ -507,6 +585,15 @@ public:
      */
     static GwsCursor createCursorFromImage(const cRasterSurface& andMask, const cRasterSurface& xorImage,
                                            uint32 hotX, uint32 hotY);
+
+    /*
+     * An ARGB cursor: width x height pixels 0xAARRGGBB, top row first, and a hotspot inside the image.
+     * Only the image backend has ARGB cursors: on the native backend this throws GWS_ERROR_UNSUPPORTED (no
+     * fallback is drawn). Throws GWS_ERROR_BAD_CURSOR for a zero size, a NULL pixmap or a hotspot outside it.
+     * The cursor is set on a surface with setSurfaceCursor() like any other.
+     */
+    static GwsCursor createCursorFromArgb(uint32 width, uint32 height, const uint32* argb,
+                                          uint32 hotX, uint32 hotY);
 
     // Free a cursor. A surface that shows it returns to its default cursor. Throws GWS_ERROR_BAD_CURSOR.
     static void destroyCursor(GwsCursor cursor);

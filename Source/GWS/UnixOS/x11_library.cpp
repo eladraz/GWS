@@ -242,6 +242,7 @@ static void x11TranslateKey(XKeyEvent& key, bool pressed, cGwsEvent& event)
     event.modifiers = x11ModifierBits(key.state);
     event.keysym = (uint32)keysym;
     event.scanCode = key.keycode;
+    event.keycode = key.keycode;
     event.vk = gwsKeysymToVk((uint32)keysym);
     if (gwsKeysymIsKeypad((uint32)keysym))
         event.flags |= GWS_EVENT_KEYPAD;

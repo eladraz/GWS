@@ -192,6 +192,10 @@
     <ClCompile Include="test_imageBackendApi.cpp" />
     <ClCompile Include="test_clipboardImage.cpp" />
     <ClCompile Include="test_libraryApi.cpp" />
+    <ClCompile Include="test_libraryGeometry.cpp" />
+    <ClCompile Include="test_imageKeycode.cpp" />
+    <ClCompile Include="test_cursorArgb.cpp" />
+    <ClCompile Include="test_scriptRelative.cpp" />
     <ClCompile Include="test_motifMetrics.cpp" />
     <ClCompile Include="test_motifPaintApi.cpp" />
     <ClCompile Include="test_motifPaintBars.cpp" />

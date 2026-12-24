@@ -67,6 +67,9 @@
  *     wait-idle                 block until nothing is queued and no paint is pending
  *     snapshot NAME             write the composed screen as a BMP (".bmp" is appended when NAME has no dot)
  *     quit                      request the end of the program and finish the script
+ *     move-rel TITLE X Y        move, with X and Y in the client area of the topmost visible window titled
+ *                               TITLE (image backend only)
+ *     click-rel TITLE X Y [BUTTON], dblclick-rel TITLE X Y   the same for click and dblclick
  *
  * KEY is a number (a virtual-key code), one letter or digit, F1 to F24, or one of enter, return, esc, escape,
  * space, tab, back, backspace, delete, insert, home, end, prior, pgup, next, pgdn, left, up, right, down, shift,

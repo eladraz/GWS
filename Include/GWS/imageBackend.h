@@ -233,6 +233,12 @@ public:
     // Cursors: the handles are counted here; the cursor of a surface is only stored (no drawing)
     static GwsCursor createStandardCursor(GwsStandardCursor kind);
     static GwsCursor createCursorFromBits(const cGwsCursorBits& bits);
+    // ARGB cursor: 'argb' holds width * height pixels 0xAARRGGBB, top row first. Throws GWS_ERROR_BAD_CURSOR
+    // for a zero size, a NULL pixmap or a hotspot outside the image. getCursorArgb() answers for such a cursor
+    // (false for any other handle); its pixels are the ones given.
+    static GwsCursor createCursorArgb(uint32 width, uint32 height, const uint32* argb, uint32 hotX, uint32 hotY);
+    static bool getCursorArgb(GwsCursor cursor, uint32& width, uint32& height, uint32& hotX, uint32& hotY,
+                              cArray<uint32>& argb);
     static void destroyCursor(GwsCursor cursor);
     static void setSurfaceCursor(GwsSurfaceId surface, GwsCursor cursor);
     static GwsCursor getSurfaceCursor(GwsSurfaceId surface);

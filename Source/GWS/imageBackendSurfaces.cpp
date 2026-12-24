@@ -348,11 +348,37 @@ bool cGwsImageBackend::isSurfaceOverride(GwsSurfaceId surface)
     return imageRequire(surface)->popup;
 }
 
+// Append 'id' and then its transient surfaces: a transient is composed right above its owner, so it is
+// emitted after the owner. 'depth' bounds the chain (a cycle of owners stops there).
+static void appendWithTransients(GwsSurfaceId id, const cArray<GwsSurfaceId>& order,
+                                 cArray<GwsSurfaceId>& result, uint32 depth)
+{
+    result.append(id);
+    if (depth >= 16)
+        return;
+    for (uint32 i = 0; i < order.getSize(); i++)
+    {
+        cGwsImageSurface* child = imageFind(order[i]);
+        if ((child != NULL) && (child->transientFor == id) && (order[i] != id))
+        {
+            // A transient of an owner that is in the list is emitted with the owner, never twice
+            bool emitted = false;
+            for (uint32 k = 0; k < result.getSize(); k++)
+            {
+                if (result[k] == order[i])
+                    emitted = true;
+            }
+            if (!emitted)
+                appendWithTransients(order[i], order, result, depth + 1);
+        }
+    }
+}
+
 uint32 cGwsImageBackend::getStackingOrder(GwsSurfaceId* ids, uint32 capacity, bool visibleOnly)
 {
     // Normal surfaces first, then the popups; each layer in stacking order
     cArray<cGwsImageSurface*>& stack = imageStack();
-    uint32 count = 0;
+    cArray<GwsSurfaceId> order;
     for (int pass = 0; pass < 2; pass++)
     {
         bool popupPass = (pass == 1);
@@ -361,12 +387,50 @@ uint32 cGwsImageBackend::getStackingOrder(GwsSurfaceId* ids, uint32 capacity, bo
             cGwsImageSurface* surface = stack[i];
             if ((surface->popup != popupPass) || (visibleOnly && !surface->visible))
                 continue;
-            if (count < capacity)
-                ids[count] = surface->id;
-            count++;
+            order.append(surface->id);
         }
     }
-    return count;
+    // The transients of a listed owner follow it; without transients the order is the plain one
+    cArray<GwsSurfaceId> result;
+    for (uint32 i = 0; i < order.getSize(); i++)
+    {
+        cGwsImageSurface* surface = imageFind(order[i]);
+        bool ownerListed = false;
+        if ((surface != NULL) && (surface->transientFor != GWS_NO_SURFACE))
+        {
+            for (uint32 k = 0; k < order.getSize(); k++)
+            {
+                if (order[k] == surface->transientFor)
+                    ownerListed = true;
+            }
+        }
+        if (!ownerListed)
+        {
+            bool emitted = false;
+            for (uint32 k = 0; k < result.getSize(); k++)
+            {
+                if (result[k] == order[i])
+                    emitted = true;
+            }
+            if (!emitted)
+                appendWithTransients(order[i], order, result, 0);
+        }
+    }
+    // Safety net: owners that are transients of each other (a cycle) are listed once, in order
+    for (uint32 i = 0; i < order.getSize(); i++)
+    {
+        bool emitted = false;
+        for (uint32 k = 0; k < result.getSize(); k++)
+        {
+            if (result[k] == order[i])
+                emitted = true;
+        }
+        if (!emitted)
+            appendWithTransients(order[i], order, result, 0);
+    }
+    for (uint32 i = 0; (i < result.getSize()) && (i < capacity); i++)
+        ids[i] = result[i];
+    return result.getSize();
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -389,8 +453,86 @@ GwsCursor cGwsImageBackend::createCursorFromBits(const cGwsCursorBits& bits)
     return ++g_imageLastCursor;
 }
 
+// The ARGB cursors: the pixels of each one, found by its handle
+struct cGwsImageArgbCursor
+{
+    GwsCursor cursor;
+    uint32 width;
+    uint32 height;
+    uint32 hotX;
+    uint32 hotY;
+    cArray<uint32> argb;
+};
+
+static cArray<cGwsImageArgbCursor*>* g_imageArgbCursors = NULL;
+
+static cArray<cGwsImageArgbCursor*>& imageArgbCursors()
+{
+    if (g_imageArgbCursors == NULL)
+        g_imageArgbCursors = new cArray<cGwsImageArgbCursor*>();
+    return *g_imageArgbCursors;
+}
+
+static cGwsImageArgbCursor* imageArgbFind(GwsCursor cursor)
+{
+    if (g_imageArgbCursors == NULL)
+        return NULL;
+    for (uint32 i = 0; i < g_imageArgbCursors->getSize(); i++)
+    {
+        if ((*g_imageArgbCursors)[i]->cursor == cursor)
+            return (*g_imageArgbCursors)[i];
+    }
+    return NULL;
+}
+
+GwsCursor cGwsImageBackend::createCursorArgb(uint32 width, uint32 height, const uint32* argb,
+                                             uint32 hotX, uint32 hotY)
+{
+    if ((width == 0) || (height == 0) || (argb == NULL) || (hotX >= width) || (hotY >= height))
+        XSTL_THROW(cGwsException, GWS_ERROR_BAD_CURSOR);
+    cGwsImageArgbCursor* entry = new cGwsImageArgbCursor();
+    entry->cursor = ++g_imageLastCursor;
+    entry->width = width;
+    entry->height = height;
+    entry->hotX = hotX;
+    entry->hotY = hotY;
+    entry->argb.changeSize(width * height);
+    for (uint32 i = 0; i < width * height; i++)
+        entry->argb[i] = argb[i];
+    imageArgbCursors().append(entry);
+    return entry->cursor;
+}
+
+bool cGwsImageBackend::getCursorArgb(GwsCursor cursor, uint32& width, uint32& height,
+                                     uint32& hotX, uint32& hotY, cArray<uint32>& argb)
+{
+    cGwsImageArgbCursor* entry = imageArgbFind(cursor);
+    if (entry == NULL)
+        return false;
+    width = entry->width;
+    height = entry->height;
+    hotX = entry->hotX;
+    hotY = entry->hotY;
+    argb = entry->argb;
+    return true;
+}
+
 void cGwsImageBackend::destroyCursor(GwsCursor cursor)
 {
+    // The pixels of an ARGB cursor are forgotten with its handle
+    if (g_imageArgbCursors != NULL)
+    {
+        for (uint32 i = 0; i < g_imageArgbCursors->getSize(); i++)
+        {
+            if ((*g_imageArgbCursors)[i]->cursor == cursor)
+            {
+                delete (*g_imageArgbCursors)[i];
+                (*g_imageArgbCursors)[i] = (*g_imageArgbCursors)[g_imageArgbCursors->getSize() - 1];
+                g_imageArgbCursors->changeSize(g_imageArgbCursors->getSize() - 1);
+                break;
+            }
+        }
+    }
     // A surface that shows the cursor goes back to the default one
     cArray<cGwsImageSurface*>& stack = imageStack();
     for (uint32 i = 0; i < stack.getSize(); i++)

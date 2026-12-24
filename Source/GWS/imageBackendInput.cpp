@@ -236,6 +236,53 @@ static bool needsShift(const char* text)
     return false;
 }
 
+// The raw hardware key code of a Windows VK in the evdev-based US keymap of the X servers (evdev + 8):
+// the keycodes of the physical keys, shared by the image backend and by window servers. 0 for a VK without a key.
+static uint32 keycodeOfVk(uint32 vk)
+{
+    static const uint8 letters[26] = {
+        38, 56, 54, 40, 26, 41, 42, 43, 31, 44, 45, 46, 58,   // A..M
+        57, 32, 33, 24, 27, 39, 28, 30, 55, 25, 53, 29, 52    // N..Z
+    };
+    if ((vk >= 0x41) && (vk <= 0x5A))
+        return letters[vk - 0x41];
+    if ((vk >= 0x31) && (vk <= 0x39))
+        return vk - 0x31 + 10;
+    if (vk == 0x30)
+        return 19;
+    if ((vk >= 0x70) && (vk <= 0x79))   // F1..F10
+        return vk - 0x70 + 67;
+    switch (vk)
+    {
+    case 0x08: return 22;    // BackSpace
+    case 0x09: return 23;    // Tab
+    case 0x0D: return 36;    // Return
+    case 0x10: case 0xA0: return 50;    // Shift_L
+    case 0x11: case 0xA2: return 37;    // Control_L
+    case 0x12: case 0xA4: return 64;    // Alt_L
+    case 0xA1: return 62;    // Shift_R
+    case 0xA3: return 105;   // Control_R
+    case 0xA5: return 108;   // Alt_R
+    case 0x1B: return 9;     // Escape
+    case 0x20: return 65;    // space
+    case 0x21: return 112;   // Prior
+    case 0x22: return 117;   // Next
+    case 0x23: return 115;   // End
+    case 0x24: return 110;   // Home
+    case 0x25: return 113;   // Left
+    case 0x26: return 111;   // Up
+    case 0x27: return 114;   // Right
+    case 0x28: return 116;   // Down
+    case 0x2D: return 118;   // Insert
+    case 0x2E: return 119;   // Delete
+    case 0x5B: return 133;   // Super_L
+    case 0x5C: return 134;   // Super_R
+    case 0x7A: return 95;    // F11
+    case 0x7B: return 96;    // F12
+    default: return 0;
+    }
+}
+
 static void queueKey(uint32 type, GwsSurfaceId focus, uint32 vk, const char* text, uint32 mods)
 {
     cGwsImageSurface* target = imageRequire(focus);
@@ -253,6 +300,7 @@ static void queueKey(uint32 type, GwsSurfaceId focus, uint32 vk, const char* tex
     event.vk = vk;
     event.keysym = keysymOf(vk, mods);
     event.scanCode = 0;
+    event.keycode = keycodeOfVk(vk);
     if (gwsKeysymIsExtended(event.keysym))
         event.flags |= GWS_EVENT_EXTENDED;
     if (gwsKeysymIsKeypad(event.keysym))

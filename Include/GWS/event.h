@@ -269,6 +269,10 @@ struct cGwsEvent
     uint32 requestId;
     // CLIPBOARD_DATA and CLIPBOARD_LOST: the GwsClipboardSelection.
     uint32 selection;
+    // KEY_DOWN / KEY_UP: the raw hardware key code, next to keysym. The native X11 backend gives the
+    // keycode of the server (8..255, the same value as scanCode); the image backend gives the evdev-based
+    // code of its keymap (evdev + 8, see imageBackendInput.cpp). Zero when the key has none.
+    uint32 keycode;
 
     /*
      * Zero every field.
@@ -287,6 +291,7 @@ struct cGwsEvent
         for (uint32 i = 0; i < GWS_EVENT_TEXT_SIZE; i++)
             text[i] = 0;
         requestId = selection = 0;
+        keycode = 0;
     }
 };
 

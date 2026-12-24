@@ -139,6 +139,10 @@ set(GWS_TEST_SOURCES
 	test_imageBackendApi.cpp
 	test_clipboardImage.cpp
 	test_libraryApi.cpp
+	test_libraryGeometry.cpp
+	test_imageKeycode.cpp
+	test_cursorArgb.cpp
+	test_scriptRelative.cpp
 	test_motifMetrics.cpp
 	test_motifPaintApi.cpp
 	test_motifPaintBars.cpp

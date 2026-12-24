@@ -117,6 +117,33 @@ static bool isWord(const cString& text, const char* word)
     return text.icompare(w) == 0;
 }
 
+// The client origin (root coordinates) of the topmost visible surface titled 'title' (window-relative
+// commands). Only the image backend keeps the titles, so the command needs it.
+static void windowOrigin(uint32 line, const cString& title, int32& originX, int32& originY)
+{
+    if (!cGwsImageBackend::isActive())
+        runnerError(line, cString(XSTL_STRING("window-relative commands need the image backend")));
+    uint32 count = cGwsImageBackend::getStackingOrder(NULL, 0, true);
+    cArray<GwsSurfaceId> ids;
+    ids.changeSize(count);
+    if (count > 0)
+        cGwsImageBackend::getStackingOrder(&ids[0], count, true);
+    for (uint32 i = count; i > 0; i--)
+    {
+        GwsSurfaceId surface = ids[i - 1];
+        if (cGwsImageBackend::getSurfaceTitle(surface) == title)
+        {
+            int32 x = 0, y = 0;
+            uint32 width = 0, height = 0;
+            cGwsLibrary::getSurfaceRect(surface, x, y, width, height);
+            originX = x;
+            originY = y;
+            return;
+        }
+    }
+    runnerError(line, cString(XSTL_STRING("no visible window titled \"")) + title + cString(XSTL_STRING("\"")));
+}
+
 // The button of a 'down' / 'up' / 'click' argument, or 0
 static uint32 parseButton(const cString& text)
 {
@@ -469,6 +496,39 @@ GwsStepResult cGwsScriptRunner::step()
                     utf8Of(ch, text);
                     input.key(vk, true, text);
                     input.key(vk, false, "");
+                }
+            }
+            else if ((name == cString(XSTL_STRING("move-rel"))) || (name == cString(XSTL_STRING("click-rel"))) ||
+                     (name == cString(XSTL_STRING("dblclick-rel"))))
+            {
+                // Window-relative: "<cmd>" "title" x y [button], x and y in the client area of the window
+                bool move = (name == cString(XSTL_STRING("move-rel")));
+                bool dbl = (name == cString(XSTL_STRING("dblclick-rel")));
+                uint32 maxCount = (move || dbl) ? 3u : 4u;
+                if ((count < 3) || (count > maxCount))
+                    runnerError(command.line, name + cString(XSTL_STRING(" needs a title and 2 coordinates")));
+                int32 x = 0, y = 0;
+                if (!parseNumber(command.args[1], x) || !parseNumber(command.args[2], y))
+                    runnerError(command.line, cString(XSTL_STRING("bad number in a window-relative command")));
+                uint32 button = GWS_BUTTON_LEFT;
+                if (count == 4)
+                {
+                    button = parseButton(command.args[3]);
+                    if (button == 0)
+                        runnerError(command.line, cString(XSTL_STRING("bad button")));
+                }
+                int32 originX = 0, originY = 0;
+                windowOrigin(command.line, command.args[0], originX, originY);
+                input.movePointer(originX + x, originY + y);
+                if (!move)
+                {
+                    input.button(button, true);
+                    input.button(button, false);
+                    if (dbl)
+                    {
+                        input.button(button, true);
+                        input.button(button, false);
+                    }
                 }
             }
             else if (name == cString(XSTL_STRING("wait-idle")))
