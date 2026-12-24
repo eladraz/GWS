@@ -132,6 +132,7 @@ set(GWS_TEST_SOURCES
 	tests.cpp
 	test_color.cpp
 	test_font.cpp
+	test_imageFont.cpp
 	test_imageBackend.cpp
 	test_imageBackendApi.cpp
 	test_libraryApi.cpp

@@ -166,6 +166,7 @@
     <ClCompile Include="tests.cpp" />
     <ClCompile Include="test_color.cpp" />
     <ClCompile Include="test_font.cpp" />
+    <ClCompile Include="test_imageFont.cpp" />
     <ClCompile Include="test_point.cpp" />
     <ClCompile Include="test_rect.cpp" />
     <ClCompile Include="test_imageBackend.cpp" />
