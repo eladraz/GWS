@@ -338,6 +338,12 @@ public:
      */
     virtual void onMouseMove(uint32 flags, const cPoint& point);
 
+    // Positive distances scroll down, in client pixels.
+    virtual void onMouseWheel(gint pixels) {}
+
+    // Cocoa key equivalents. Return false to leave the native menu in charge.
+    virtual bool onShortcut(gchar key) { return false; }
+
     /*
      * Called when the mouse left button first pressed.
      *

@@ -763,6 +763,33 @@ static void macSyncRect(cMacWindow* w)
     }
 }
 
+// Only the focused view gets a chance to consume the key equivalent.
+- (BOOL)performKeyEquivalent:(NSEvent*)event
+{
+    cMacWindow* w = m_macWindow;
+    if (w && w->m_object && !w->m_isDestroyed && self.window.firstResponder == self &&
+        ([event modifierFlags] & NSEventModifierFlagCommand))
+    {
+        NSString* text = [event charactersIgnoringModifiers];
+        if ([text length] == 1)
+        {
+            bool handled = false;
+            macGuard([&] { handled = w->m_object->onShortcut([text characterAtIndex:0]); });
+            if (handled) return YES;
+        }
+    }
+    return [super performKeyEquivalent:event];
+}
+
+- (void)scrollWheel:(NSEvent*)event
+{
+    cMacWindow* w = m_macWindow;
+    if (!w || !w->m_object || w->m_isDestroyed) return;
+    CGFloat scale = [event hasPreciseScrollingDeltas] ? 1.0 : 48.0;
+    gint pixels = macToGint(-[event scrollingDeltaY] * scale);
+    if (pixels) macGuard([=] { w->m_object->onMouseWheel(pixels); });
+}
+
 - (void)flagsChanged:(NSEvent*)event
 {
     cMacWindow* w = m_macWindow;

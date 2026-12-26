@@ -289,3 +289,35 @@ public:
 
 // Instance test object
 cTestLibraryApi g_globalTestLibraryApi;
+
+// Classic input is opt-in. A window that does not handle an equivalent
+// must leave the application's native menu shortcuts available.
+#include "GWS/wnd.h"
+
+class cTestClassicInput : public cTestObject
+{
+    class cWindow : public cWnd
+    {
+    public:
+        cWindow() : position(0) {}
+        virtual bool onShortcut(gchar ch) { return ch == 'l'; }
+        virtual void onMouseWheel(gint pixels) { position += pixels; }
+        gint position;
+    };
+public:
+    virtual void test()
+    {
+        cWnd ordinary;
+        TESTS_ASSERT(!ordinary.onShortcut('l'));
+        cWindow window;
+        cWnd& target = window;
+        TESTS_ASSERT(target.onShortcut('l'));
+        TESTS_ASSERT(!target.onShortcut('q'));
+        target.onMouseWheel(72);
+        target.onMouseWheel(-12);
+        TESTS_ASSERT(window.position == 60);
+    }
+    virtual cString getName() { return __FILE__; }
+};
+
+cTestClassicInput g_globalTestClassicInput;

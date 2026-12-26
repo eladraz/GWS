@@ -118,10 +118,10 @@ static CTLineRef macCreateLine(CTFontRef font,
 {
     CFStringRef string = macCreateString(text, length);
 
-    const void* keys[]   = { kCTFontAttributeName };
-    const void* values[] = { font };
+    const void* keys[]   = { kCTFontAttributeName, kCTForegroundColorFromContextAttributeName };
+    const void* values[] = { font, kCFBooleanTrue };
     CFDictionaryRef attributes =
-        CFDictionaryCreate(kCFAllocatorDefault, keys, values, 1,
+        CFDictionaryCreate(kCFAllocatorDefault, keys, values, 2,
                            &kCFTypeDictionaryKeyCallBacks,
                            &kCFTypeDictionaryValueCallBacks);
 

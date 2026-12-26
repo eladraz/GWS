@@ -283,8 +283,7 @@ static bool x11IsDoubleClick(const XButtonEvent& event)
 
 static void x11ButtonEvent(const XButtonEvent& event, bool pressed)
 {
-    // Only the left button, the wheel buttons are not reported
-    if (event.button != Button1)
+    if (event.button != Button1 && event.button != Button4 && event.button != Button5)
         return;
 
     cX11Window* w = x11EventWindow(event.window);
@@ -292,6 +291,12 @@ static void x11ButtonEvent(const XButtonEvent& event, bool pressed)
         return;
 
     cWnd* object = w->m_object;
+    if (event.button != Button1)
+    {
+        gint pixels = event.button == Button4 ? -48 : 48;
+        if (pressed) x11Guard([=] { object->onMouseWheel(pixels); });
+        return;
+    }
     uint32 flags = x11MouseFlags(event.state);
     cPoint point(event.x + object->getScrollX(),
                  event.y + object->getScrollY());

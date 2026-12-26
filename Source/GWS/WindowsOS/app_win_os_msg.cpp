@@ -178,6 +178,10 @@ void GWSWindowsDispatch(cWnd *mWnd, UINT message, WPARAM wParam, LPARAM lParam)
         mWnd->onDestroy();
         break;
 
+    case WM_MOUSEWHEEL:
+        mWnd->onMouseWheel(-((short)HIWORD(wParam)) * 48 / WHEEL_DELTA);
+        break;
+
     case WM_MOUSEMOVE:
         /* Get the position of the cursor */
         x = GET_X_LPARAM(lParam) + mWnd->m_scrollX;
