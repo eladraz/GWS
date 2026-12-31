@@ -39,6 +39,7 @@
  */
 
 #include "xStl/data/array.h"
+#include "xStl/except/trace.h"
 #include "GWS/ModernStyle/style.h"
 #include "GWS/statusBar.h"
 
