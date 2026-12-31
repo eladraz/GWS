@@ -34,91 +34,113 @@
 #ifndef __TBA_STL_GWS_CLIPBOARD_H
 #define __TBA_STL_GWS_CLIPBOARD_H
 
-/*
- * clipboard.h
+/**
+ * @addtogroup gws_clipboard
+ * @{
+ */
+
+/**
+ * @file clipboard.h
+ * @brief Clipboard data types and targets used by cGwsLibrary.
  *
- * Clipboard and primary selection: the data types of the
- * cGwsLibrary clipboard API (library.h). The X11 backend implements the ICCCM
- * selections CLIPBOARD and PRIMARY; the headless image backend keeps the
- * same data in process.
+ * @details Targets use names such as "TARGETS", "UTF8_STRING", "STRING",
+ * "TEXT" or a MIME type such as "image/bmp". The owner-side library converts
+ * between UTF8_STRING and STRING when it owns the data. X11 implements the
+ * CLIPBOARD and PRIMARY selections; the image backend keeps selections in
+ * process. Native Windows and macOS backends provide the text convenience
+ * methods through the system clipboard, but do not implement these other
+ * selection APIs natively.
  *
- * Targets are named with the X atom names: "TARGETS", "UTF8_STRING", "STRING"
- * (Latin-1), "TEXT" and any other name such as "image/bmp". The library converts
- * between UTF8_STRING and STRING when it owns the data.
- *
- * Author: Elad Raz <e@eladraz.com>
+ * @author Elad Raz
  */
 
 #include "xStl/types.h"
 #include "xStl/data/string.h"
 #include "xStl/data/array.h"
 
-// The target that lists the targets of a selection (a reply of requestClipboardTargets).
+/** @brief Target name that requests the list of available selection targets. */
 #define GWS_CLIPBOARD_TARGETS      "TARGETS"
-// UTF-8 text.
+/** @brief Target name for UTF-8 text. */
 #define GWS_CLIPBOARD_UTF8         "UTF8_STRING"
-// Latin-1 text (characters above U+00FF are sent as '?').
+/** @brief Target name for Latin-1 text; unrepresentable UTF-8 characters become '?'. */
 #define GWS_CLIPBOARD_STRING       "STRING"
-// Text in the owner's choice of encoding (served as UTF-8 by GWS).
+/** @brief Target name for text in the owner's encoding, served as UTF-8 by GWS. */
 #define GWS_CLIPBOARD_TEXT         "TEXT"
-// A device independent bitmap file (BMP bytes, the CF_DIB data).
+/** @brief Target name for BMP image data. */
 #define GWS_CLIPBOARD_BMP          "image/bmp"
 
-/*
- * Which selection (cGwsLibrary::setClipboardData and friends).
+/**
+ * @brief A selection supported by the clipboard and selection API.
+ *
+ * @details X11 supports both selections. The image backend provides in-process
+ * selection data. Native Windows and macOS backends do not provide these
+ * selection APIs; their text convenience methods use the native clipboard.
  */
 enum GwsClipboardSelection
 {
-    // The CLIPBOARD selection (Ctrl+C / Ctrl+V).
+    /** @brief The standard clipboard selection (copy and paste). */
     GWS_SELECTION_CLIPBOARD = 0,
-    // The PRIMARY selection (select to copy, middle click to paste).
+    /** @brief The X11 PRIMARY selection (selection-copy and middle-click paste). */
     GWS_SELECTION_PRIMARY   = 1
 };
 
-/*
- * class cGwsClipboardItem
- *
- * One piece of data offered by a selection: the target name ('mime') and its bytes.
+/**
+ * @brief One target and its bytes offered by a clipboard selection.
+ * @details The target name is stored in mime; bytes contains data encoded for that target.
  */
 class cGwsClipboardItem
 {
 public:
+    /** @brief Construct an empty clipboard item. */
     cGwsClipboardItem() {}
+
+    /**
+     * @brief Construct an item with a target name and its data.
+     * @param targetName Target name, such as GWS_CLIPBOARD_UTF8 or "image/bmp".
+     * @param data Bytes encoded for targetName.
+     */
     cGwsClipboardItem(const cString& targetName, const cArray<uint8>& data) :
         mime(targetName), bytes(data) {}
 
-    // The target name, for example "UTF8_STRING" or "image/bmp".
+    /** @brief Target name that identifies the encoding or format of bytes. */
     cString mime;
-    // The data in the format of the target.
+
+    /** @brief Data encoded according to mime. */
     cArray<uint8> bytes;
 };
 
-/*
- * class cGwsClipboardReply
- *
- * The answer to a request (cGwsLibrary::requestClipboardTargets/requestClipboardData).
- * 'ok' is false when the request failed (no owner, the owner refused the target, the
- * transfer broke or timed out). For a TARGETS request 'targets' holds the target names
- * and 'mime' is "TARGETS"; otherwise 'bytes' holds the data of 'mime'.
+/**
+ * @brief The result of a clipboard target or data request.
+ * @details A failed backend reply has ok set to false. For a target-list reply,
+ * mime is GWS_CLIPBOARD_TARGETS and targets contains the names. For a data
+ * reply, mime identifies the requested target and bytes contains its data.
  */
 class cGwsClipboardReply
 {
 public:
+    /** @brief Construct a failed reply for the CLIPBOARD selection with request id zero. */
     cGwsClipboardReply() :
         requestId(0), selection(GWS_SELECTION_CLIPBOARD), ok(false) {}
 
-    // The id returned by the request.
+    /** @brief Identifier assigned to the request that produced this reply. */
     uint32 requestId;
-    // GwsClipboardSelection of the request.
+
+    /** @brief GwsClipboardSelection value to which the request was sent. */
     uint32 selection;
-    // false: the request failed (bytes and targets are empty).
+
+    /** @brief True when the requested data or target list was obtained. */
     bool ok;
-    // The requested target name.
+
+    /** @brief Requested target name, or GWS_CLIPBOARD_TARGETS for a target-list request. */
     cString mime;
-    // The data (ok and a data request).
+
+    /** @brief Returned data for a successful data request. */
     cArray<uint8> bytes;
-    // The target names (ok and a TARGETS request).
+
+    /** @brief Available target names for a successful target-list request. */
     cArray<cString> targets;
 };
+
+/** @} */
 
 #endif // __TBA_STL_GWS_CLIPBOARD_H

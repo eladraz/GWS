@@ -34,33 +34,27 @@
 #ifndef __TBA_STL_GWS_LIBRARY_H
 #define __TBA_STL_GWS_LIBRARY_H
 
-/*
- * library.h
+/**
+ * @file library.h
+ * @brief Library-mode window system and event-loop API.
+ * @details The application owns main() and its message loop, using cGwsLibrary
+ * as a window-system service. It initializes the library, creates native
+ * top-level surfaces and runs a pumpEvents()/waitEvent() loop; results arrive
+ * as cGwsEvent records. A library-mode window server uses raw surfaces, raw
+ * input and the library clock rather than cWnd, cSkin or cApplication to build
+ * its windows.
  *
- * GWS library mode: the application owns main() and its
- * message loop and uses GWS only as a window system service. The program calls
- * cGwsLibrary::init(), creates native top-level surfaces, and runs its own loop
- * around pumpEvents()/waitEvent(); the window system results arrive as
- * cGwsEvent records. This is how a window server built on the library mode works: it does not use cWnd, cSkin or
- * cApplication to build its windows (child HWNDs are not GWS widgets), it needs
- * the raw surfaces, the raw input and a clock.
+ * Classic mode remains unchanged: without an application-defined main(), GWS
+ * supplies the entry point and event loop. cApplication::initialize() bridges
+ * cApplication into library mode, and the modes may be mixed: cWnd windows and
+ * surfaces share the connection, the pump dispatches cWnd callbacks and timers,
+ * paints cWnd windows, and queues surface events.
  *
- * The classic mode is unchanged: a program that declares a cApplication object
- * and does not define main() is run by GWS' own main() and event loop, which is
- * now implemented on the same pump (cGwsLibrary::pumpEvents).
- * cApplication::initialize() is the bridge: a cApplication in library mode.
- * Both modes can be mixed: cWnd windows and surfaces share the connection, the
- * pump dispatches the cWnd callbacks, cWnd timers and cWnd painting as always,
- * and queues the events of the surfaces.
- *
- * Threading: everything runs on one thread, the one that called init(). The only
- * exceptions are wakeUp() and requestQuit() which may be called from any thread.
- *
- * Errors: functions throw cGwsException (GWS_ERROR_DISPLAY when the window
- * system is not reachable, GWS_ERROR_NOT_INITIALIZED, GWS_ERROR_BAD_SURFACE,
- * GWS_ERROR_UNSUPPORTED) except where a bool result is documented.
- *
- * Author: Elad Raz <e@eladraz.com>
+ * Everything runs on the thread that called init(), except wakeUp() and
+ * requestQuit(), which may be called from any thread. Functions throw
+ * cGwsException for documented error conditions except where a bool result is
+ * documented.
+ * @author Elad Raz
  */
 
 #include "xStl/types.h"
@@ -186,10 +180,12 @@ struct cGwsDamageRect
 // The most damage rectangles a surface keeps: more are merged into their bounding box.
 #define GWS_DAMAGE_MAX_RECTS  (8)
 
-/*
- * class cGwsLibrary
+/**
+ * @brief Static library-mode API for GWS window system services.
+ * @details There is one library per process. The application owns its main
+ * function and event loop, and uses the API to manage surfaces, events and
+ * related services.
  *
- * The library mode API. Only static functions; there is one library per process.
  * Implemented in Source/GWS/library.cpp (portable: event queue, id table, library
  * timers, clock, mouse-move coalescing) on top of the per backend functions of
  * GWS/libraryOs.h.
@@ -629,50 +625,131 @@ public:
     ////////////////////////////////////////////////////////////////////////
     // Clipboard and primary selection (see GWS/clipboard.h)
 
-    /*
-     * Become the owner of a selection with 'items' (one item per target name; the
-     * library keeps its own copy, so the caller's buffers may go). The data is served
-     * to other clients (and to the image backend's requests) until another client takes
-     * the selection (GWS_EVENT_CLIPBOARD_LOST) or releaseClipboard() is called. Text items
-     * are converted on demand: UTF8_STRING <-> STRING. Throws GWS_ERROR_NOT_INITIALIZED
-     * and GWS_ERROR_UNSUPPORTED for an unknown selection.
+    /**
+     * @brief Own a selection and offer the supplied target data.
+     * @details The library copies items and serves them until another client
+     * takes the selection (reported by GWS_EVENT_CLIPBOARD_LOST) or
+     * releaseClipboard() is called. UTF8_STRING and STRING text targets are
+     * converted on demand. X11 supports these selections; the image backend
+     * keeps them in process. Native Windows and macOS backends do not implement
+     * this selection API; their text convenience calls use the native clipboard.
+     * @param selection Selection to own.
+     * @param items Data items, one per offered target name.
+     * @throws cGwsException If GWS is not initialized or the backend or selection is unsupported.
      */
     static void setClipboardData(GwsClipboardSelection selection, const cArray<cGwsClipboardItem>& items);
 
-    // Give up the selection this process owns (no effect if it is not the owner).
+    /**
+     * @brief Release a selection owned by this process.
+     * @details Has no effect when this process does not own the selection.
+     * Native Windows and macOS backends do not implement this selection API.
+     * @param selection Selection to release.
+     * @throws cGwsException If GWS is not initialized or the backend or selection is unsupported.
+     */
     static void releaseClipboard(GwsClipboardSelection selection);
 
-    // true while this process owns the selection (set by setClipboardData, cleared by the loss).
+    /**
+     * @brief Check the last known selection owner without querying the server.
+     * @param selection Selection to check.
+     * @return True if GWS records ownership. Pump events to process pending losses.
+     * @throws cGwsException If GWS is not initialized or the selection is invalid.
+     */
     static bool ownsClipboard(GwsClipboardSelection selection);
 
-    /*
-     * Asynchronous requests. The return value is the request id (never 0). The answer is a
-     * GWS_EVENT_CLIPBOARD_DATA event with that id, produced by a pump (pumpEvents, waitEvent);
-     * take it with takeClipboardReply(). requestClipboardTargets asks for "TARGETS" (the reply
-     * has 'targets'); requestClipboardData asks for one target name (the reply has 'bytes').
+    /**
+     * @brief Request the target names offered by a selection asynchronously.
+     * @details A pump (pumpEvents() or waitEvent()) processes the request and
+     * queues a GWS_EVENT_CLIPBOARD_DATA event with the returned id. Retrieve the
+     * reply with takeClipboardReply(); its targets member contains the names.
+     * Native Windows and macOS backends do not implement this selection API.
+     * @param selection Selection to query.
+     * @return Identifier used to match the later event and reply.
+     * @throws cGwsException If GWS is not initialized or the backend or selection is unsupported.
      */
     static uint32 requestClipboardTargets(GwsClipboardSelection selection);
+
+    /**
+     * @brief Request data for one target asynchronously.
+     * @details A pump (pumpEvents() or waitEvent()) processes the request and
+     * queues a GWS_EVENT_CLIPBOARD_DATA event with the returned id. Retrieve the
+     * reply with takeClipboardReply(); its bytes member contains the data.
+     * Native Windows and macOS backends do not implement this selection API.
+     * @param selection Selection to query.
+     * @param target Requested target name, such as GWS_CLIPBOARD_UTF8.
+     * @return Identifier used to match the later event and reply.
+     * @throws cGwsException If GWS is not initialized or the backend or selection is unsupported.
+     */
     static uint32 requestClipboardData(GwsClipboardSelection selection, const cString& target);
 
-    /*
-     * Remove the reply of a request from the library and the CLIPBOARD_DATA event of it from
-     * the queue. Returns false when the reply has not arrived yet (or was already taken).
+    /**
+     * @brief Remove a completed reply and its data event from the library.
+     * @param requestId Identifier returned by a clipboard request.
+     * @param reply Receives the completed reply when available.
+     * @return True if the reply was found and copied; false if it has not
+     * arrived or was already taken.
+     * @throws cGwsException If GWS is not initialized.
      */
     static bool takeClipboardReply(uint32 requestId, cGwsClipboardReply& reply);
 
-    /*
-     * Blocking helper: pumps the library until the reply of 'requestId' arrives or
-     * 'timeoutMs' elapsed (library clock). Other events stay in the queue. Returns false on
-     * timeout (the late answer is then dropped). The reply's 'ok' tells a failure apart.
+    /**
+     * @brief Pump the library until a request reply arrives or the timeout expires.
+     * @details Other events remain in the event queue. If this call times out,
+     * a later reply for requestId is dropped. A true return means a reply
+     * arrived; inspect reply.ok to determine whether the backend fulfilled it.
+     * @param requestId Identifier returned by a clipboard request.
+     * @param reply Receives the reply when one arrives.
+     * @param timeoutMs Timeout in library-clock milliseconds; GWS_WAIT_FOREVER
+     * waits without a time limit.
+     * @return True if a reply arrived before timeoutMs elapsed; otherwise false.
+     * @throws cGwsException If GWS is not initialized.
      */
     static bool waitClipboardReply(uint32 requestId, cGwsClipboardReply& reply, uint32 timeoutMs);
 
-    // Blocking convenience: requestClipboardTargets + waitClipboardReply.
+    /**
+     * @brief Request a selection's targets and wait for the reply.
+     * @param selection Selection to query.
+     * @param reply Receives the reply if it arrives; inspect reply.ok for request success.
+     * @param timeoutMs Timeout in library-clock milliseconds; GWS_WAIT_FOREVER
+     * waits without a time limit.
+     * @return True if a reply arrived before timeoutMs elapsed; otherwise false.
+     * @throws cGwsException If GWS is not initialized or the backend or selection is unsupported.
+     */
     static bool getClipboardTargets(GwsClipboardSelection selection, cGwsClipboardReply& reply,
                                     uint32 timeoutMs);
-    // Blocking convenience: requestClipboardData + waitClipboardReply.
+
+    /**
+     * @brief Request data for one target and wait for the reply.
+     * @param selection Selection to query.
+     * @param target Requested target name, such as GWS_CLIPBOARD_UTF8.
+     * @param reply Receives the reply if it arrives; inspect reply.ok for request success.
+     * @param timeoutMs Timeout in library-clock milliseconds; GWS_WAIT_FOREVER
+     * waits without a time limit.
+     * @return True if a reply arrived before timeoutMs elapsed; otherwise false.
+     * @throws cGwsException If GWS is not initialized or the backend or selection is unsupported.
+     */
     static bool getClipboardData(GwsClipboardSelection selection, const cString& target,
                                  cGwsClipboardReply& reply, uint32 timeoutMs);
+
+    /**
+     * @brief Copy UTF-8 text to the CLIPBOARD selection or native system clipboard.
+     * @details Windows and macOS use xStl's native clipboard. Windows expands
+     *    bare LF to CRLF. On X11, initialize GWS first and continue pumping
+     *    events to serve other clients while this process owns the selection.
+     * @param bytes UTF-8 without NULs, up to 16 MiB after newline conversion.
+     *    GWS does not retain a reference to the array.
+     * @return True if the write succeeded or GWS acquired the X11 selection.
+     */
+    static bool setClipboardText(const cArray<uint8>& bytes);
+
+    /**
+     * @brief Read UTF-8 text from the CLIPBOARD selection or native system clipboard.
+     * @details Windows and macOS use xStl's native clipboard. On X11 initialize
+     *    GWS first. Waiting for the owner can dispatch callbacks. Each of the
+     *    three target attempts has a ten-second timeout. Text is limited to 16 MiB.
+     * @param bytes Receives the UTF-8 text bytes; empty on failure.
+     * @return True if readable text was obtained; otherwise false.
+     */
+    static bool getClipboardText(cArray<uint8>& bytes);
 
 private:
     // Static class only.

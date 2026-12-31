@@ -58,6 +58,12 @@
 #include <unistd.h>
 #include <fcntl.h>
 
+#define GWS_CLIPBOARD_TEXT_MAX_BYTES  (16u * 1024u * 1024u)
+
+// Implemented by the owner side; checks the server's current owner, not just the
+// cached SelectionClear state (which is updated only while events are pumped).
+bool x11ClipboardVerifyOwner(GwsClipboardSelection selection);
+
 /*
  * One native surface: the X window, and its client rectangle in root
  * coordinates as last confirmed by ConfigureNotify.
@@ -1298,4 +1304,119 @@ GwsCursor cGwsLibraryOs::getSurfaceCursor(GwsSurfaceId surface)
     if (entry == NULL)
         XSTL_THROW(cGwsException, GWS_ERROR_BAD_SURFACE);
     return (GwsCursor)entry->m_cursor;
+}
+
+static bool x11ClipboardIsUtf8(const cArray<uint8>& bytes)
+{
+    uint32 i = 0;
+    while (i < bytes.getSize())
+    {
+        uint8 first = bytes[i++];
+        if ((first > 0) && (first <= 0x7F))
+            continue;
+
+        uint32 value = 0;
+        uint32 minimum = 0;
+        uint32 continuation = 0;
+        if ((first >= 0xC2) && (first <= 0xDF))
+        {
+            value = first & 0x1F;
+            minimum = 0x80;
+            continuation = 1;
+        }
+        else if ((first >= 0xE0) && (first <= 0xEF))
+        {
+            value = first & 0x0F;
+            minimum = 0x800;
+            continuation = 2;
+        }
+        else if ((first >= 0xF0) && (first <= 0xF4))
+        {
+            value = first & 0x07;
+            minimum = 0x10000;
+            continuation = 3;
+        }
+        else
+            return false;
+
+        if (continuation > bytes.getSize() - i)
+            return false;
+        for (uint32 j = 0; j < continuation; j++)
+        {
+            uint8 next = bytes[i++];
+            if ((next & 0xC0) != 0x80)
+                return false;
+            value = (value << 6) | (next & 0x3F);
+        }
+        if ((value < minimum) || (value > 0x10FFFF) ||
+            ((value >= 0xD800) && (value <= 0xDFFF)))
+            return false;
+    }
+    return true;
+}
+
+bool cGwsLibrary::setClipboardText(const cArray<uint8>& bytes)
+{
+    if (!cGwsLibrary::isInitialized() || (bytes.getSize() > GWS_CLIPBOARD_TEXT_MAX_BYTES))
+        return false;
+    if (!x11ClipboardIsUtf8(bytes))
+        return false;
+
+    cArray<cGwsClipboardItem> items;
+    items.append(cGwsClipboardItem(cString(GWS_CLIPBOARD_UTF8), bytes));
+    cGwsLibrary::setClipboardData(GWS_SELECTION_CLIPBOARD, items);
+    if (cGwsImageBackend::isActive())
+        return cGwsLibrary::ownsClipboard(GWS_SELECTION_CLIPBOARD);
+    return x11ClipboardVerifyOwner(GWS_SELECTION_CLIPBOARD);
+}
+
+bool cGwsLibrary::getClipboardText(cArray<uint8>& bytes)
+{
+    bytes.changeSize(0);
+    if (!cGwsLibrary::isInitialized())
+        return false;
+
+    cGwsClipboardReply reply;
+    if (cGwsLibrary::getClipboardData(GWS_SELECTION_CLIPBOARD, cString(GWS_CLIPBOARD_UTF8),
+                                      reply, 10000) && reply.ok &&
+        (reply.bytes.getSize() <= GWS_CLIPBOARD_TEXT_MAX_BYTES) && x11ClipboardIsUtf8(reply.bytes))
+    {
+        bytes = reply.bytes;
+        return true;
+    }
+
+    // Some clients publish the UTF-8 MIME target without the X11 UTF8_STRING alias.
+    if (cGwsLibrary::getClipboardData(GWS_SELECTION_CLIPBOARD,
+                                      cString("text/plain;charset=utf-8"), reply, 10000) &&
+        reply.ok && (reply.bytes.getSize() <= GWS_CLIPBOARD_TEXT_MAX_BYTES) &&
+        x11ClipboardIsUtf8(reply.bytes))
+    {
+        bytes = reply.bytes;
+        return true;
+    }
+
+    // Older X11 clients may publish only STRING (Latin-1). Convert it to UTF-8
+    // without assuming that the external owner uses the UTF8_STRING target.
+    if (!cGwsLibrary::getClipboardData(GWS_SELECTION_CLIPBOARD, cString(GWS_CLIPBOARD_STRING),
+                                       reply, 10000) || !reply.ok ||
+        (reply.bytes.getSize() > GWS_CLIPBOARD_TEXT_MAX_BYTES))
+        return false;
+    for (uint32 i = 0; i < reply.bytes.getSize(); i++)
+    {
+        if (reply.bytes[i] == 0)
+        {
+            bytes.changeSize(0);
+            return false;
+        }
+        char encoded[4];
+        uint32 count = gwsUtf8Encode((uint32)reply.bytes[i], encoded);
+        if (bytes.getSize() > GWS_CLIPBOARD_TEXT_MAX_BYTES - count)
+        {
+            bytes.changeSize(0);
+            return false;
+        }
+        for (uint32 j = 0; j < count; j++)
+            bytes.append((uint8)encoded[j]);
+    }
+    return true;
 }

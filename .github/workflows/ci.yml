@@ -18,9 +18,10 @@ permissions:
 env:
   # The repository of the Vision image library
   VISION_REPOSITORY: eladraz/Vision
-  # The branches of the dependencies to build against. Empty means the default branch.
+  # Dependency revisions. Empty means the default branch.
   VISION_REF: ''
-  XSTL_REF: ''
+  # Win32 and Cocoa use xStl's cClipboard.
+  XSTL_REF: '1e9846adeb42af6216720f3d6bfde9a1ea7597b4'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

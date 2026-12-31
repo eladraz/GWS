@@ -283,6 +283,13 @@ else()
 		"or pass -DXSTL_PATH=<xStl root>, or -DXSTL_BUILD_FROM_SOURCE=ON.")
 endif()
 
+if(NOT GWS_BACKEND STREQUAL "X11")
+	if(NOT EXISTS "${XSTL_PATH}/Include/xStl/os/clipboard.h" OR
+	   (DEFINED XSTL_CLIPBOARD AND NOT XSTL_CLIPBOARD))
+		message(FATAL_ERROR "${GWS_BACKEND} requires cClipboard. Rebuild xStl with -DXSTL_CLIPBOARD=ON.")
+	endif()
+endif()
+
 # Link against the prebuilt Vision library (build Vision first, see MIGRATION.md).
 # Vision depends on xStl, so the link order is GWS, Vision, xStl. PUBLIC makes
 # the dependents (examples, tests) link the same chain.

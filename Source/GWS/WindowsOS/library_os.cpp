@@ -43,6 +43,7 @@
 
 #include "xStl/types.h"
 #include "xStl/data/string.h"
+#include "xStl/os/clipboard.h"
 #include "GWS/exception.h"
 #include "GWS/event.h"
 #include "GWS/library.h"
@@ -262,4 +263,14 @@ void cGwsLibraryOs::clipboardRequest(uint32 requestId, GwsClipboardSelection sel
 {
     GWS_IMAGE_FORWARD(clipboardRequest(requestId, selection, target));
     XSTL_THROW(cGwsException, GWS_ERROR_UNSUPPORTED);
+}
+
+bool cGwsLibrary::setClipboardText(const cArray<uint8>& bytes)
+{
+    return cClipboard::setText(bytes);
+}
+
+bool cGwsLibrary::getClipboardText(cArray<uint8>& bytes)
+{
+    return cClipboard::getText(bytes);
 }

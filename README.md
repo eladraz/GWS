@@ -27,6 +27,14 @@ Platforms
 | Linux    | X11 / Xlib (`Source/GWS/UnixOS`)          | Examples run under Xvfb; CI jobs for x86_64/arm64, gcc/clang |
 | macOS    | X11 (optional, `-DGWS_BACKEND=X11`)       | For testing, against Homebrew's libX11 |
 
+Clipboard text
+--------------
+`cGwsLibrary::setClipboardText()` and `getClipboardText()` exchange UTF-8 bytes
+without a trailing NUL. Win32 and Cocoa require xStl built with `XSTL_CLIPBOARD=ON`.
+On X11, initialize GWS and keep pumping events while you own the selection.
+GWS serves the desktop clipboard over X11, independently of xStl's process-local
+Unix storage. Reading text can dispatch callbacks while waiting for the owner.
+
 Setting Up Environment
 ======================
 ```

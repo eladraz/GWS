@@ -335,8 +335,13 @@ bool x11ClipboardEvent(const XEvent& event)
             GwsClipboardSelection selection = GWS_SELECTION_CLIPBOARD;
             if (!x11ClipSelectionOf(x11GetDisplay().m_display, event.xselectionclear.selection, selection))
                 return true;
-            g_clipClaimed[(uint32)selection] = false;
-            cGwsLibraryOs::clipboardLost(selection);
+            Display* display = x11GetDisplay().m_display;
+            Atom atom = x11ClipSelectionAtom(display, selection);
+            if (XGetSelectionOwner(display, atom) != g_clipWindow)
+            {
+                g_clipClaimed[(uint32)selection] = false;
+                cGwsLibraryOs::clipboardLost(selection);
+            }
         }
         return true;
 
@@ -398,6 +403,25 @@ void cGwsLibraryOs::clipboardOwn(GwsClipboardSelection selection)
     bool owner = (XGetSelectionOwner(d.m_display, atom) == window);
     g_clipOwnTime[(uint32)selection] = owner ? stamp : (Time)CurrentTime;
     g_clipClaimed[(uint32)selection] = owner;
+    if (!owner)
+        cGwsLibraryOs::clipboardLost(selection);
+}
+
+// Verify the native owner synchronously. SelectionClear is asynchronous, so the
+// portable 'owned' flag can still be true after another client took the selection.
+bool x11ClipboardVerifyOwner(GwsClipboardSelection selection)
+{
+    if (g_clipWindow == None)
+        return false;
+    cX11Display& d = x11GetDisplay();
+    Atom atom = x11ClipSelectionAtom(d.m_display, selection);
+    bool owner = (XGetSelectionOwner(d.m_display, atom) == g_clipWindow);
+    if (!owner && g_clipClaimed[(uint32)selection])
+    {
+        g_clipClaimed[(uint32)selection] = false;
+        cGwsLibraryOs::clipboardLost(selection);
+    }
+    return owner;
 }
 
 void cGwsLibraryOs::clipboardRelease(GwsClipboardSelection selection)
@@ -412,4 +436,3 @@ void cGwsLibraryOs::clipboardRelease(GwsClipboardSelection selection)
         XSetSelectionOwner(d.m_display, atom, None, CurrentTime);
     XFlush(d.m_display);
 }
-

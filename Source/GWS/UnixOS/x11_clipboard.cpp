@@ -59,6 +59,8 @@
 #define X11_CLIP_TIMEOUT_MS      (10000u)
 // Units of 4 bytes read per XGetWindowProperty call (256 KB)
 #define X11_CLIP_READ_UNITS      (65536L)
+// Bound every incoming property/INCR transfer, including non-text targets
+#define X11_CLIP_MAX_BYTES       (16u * 1024u * 1024u)
 
 // The atoms of the protocol, interned on the first use of a connection
 
@@ -72,6 +74,9 @@ struct x11ClipRequest
     Atom targetAtom;
     // The property of the hidden window the owner writes the answer to
     Atom property;
+    // The actual type/format of a direct result or of INCR chunks
+    Atom dataType;
+    int dataFormat;
     // SelectionNotify received (the answer is being read)
     bool notified;
     // The answer is an INCR transfer (chunks arrive as PropertyNewValue)
@@ -85,6 +90,7 @@ Window g_clipWindow = None;
 bool   g_clipClaimed[2] = { false, false };
 
 static cArray<x11ClipRequest>*         g_clipRequests = NULL;
+static uint64                           g_clipNextPropertyId = 1;
 static bool                            g_clipAtomsReady = false;
 static x11ClipAtoms                    g_clipAtoms;
 
@@ -167,10 +173,11 @@ Window x11ClipEnsureWindow()
  * the property does not exist.
  */
 static bool x11ClipReadProperty(Display* display, Window window, Atom property, Atom& type,
-                                cArray<uint8>& out)
+                                int& format, cArray<uint8>& out)
 {
     out.changeSize(0);
     type = None;
+    format = 0;
     long offset = 0;
     for (;;)
     {
@@ -186,12 +193,31 @@ static bool x11ClipReadProperty(Display* display, Window window, Atom property, 
         {
             if (data != NULL)
                 XFree(data);
+            out.changeSize(0);
             return false;
         }
-        type = actualType;
+        if (type == None)
+        {
+            type = actualType;
+            format = actualFormat;
+        }
+        else if ((type != actualType) || (format != actualFormat))
+        {
+            if (data != NULL)
+                XFree(data);
+            out.changeSize(0);
+            return false;
+        }
 
         if (actualFormat == 32)
         {
+            if (items > (unsigned long)((X11_CLIP_MAX_BYTES - out.getSize()) / 4))
+            {
+                if (data != NULL)
+                    XFree(data);
+                out.changeSize(0);
+                return false;
+            }
             unsigned long* longs = (unsigned long*)data;
             for (unsigned long i = 0; i < items; i++)
             {
@@ -203,7 +229,21 @@ static bool x11ClipReadProperty(Display* display, Window window, Atom property, 
         }
         else
         {
+            if ((actualFormat != 8) && (actualFormat != 16))
+            {
+                if (data != NULL)
+                    XFree(data);
+                out.changeSize(0);
+                return false;
+            }
             unsigned long bytes = items * (unsigned long)(actualFormat / 8);
+            if (bytes > (unsigned long)(X11_CLIP_MAX_BYTES - out.getSize()))
+            {
+                if (data != NULL)
+                    XFree(data);
+                out.changeSize(0);
+                return false;
+            }
             for (unsigned long i = 0; i < bytes; i++)
                 out.append((uint8)data[i]);
             offset += (long)(bytes / 4);
@@ -215,6 +255,37 @@ static bool x11ClipReadProperty(Display* display, Window window, Atom property, 
             break;
     }
     return true;
+}
+
+static bool x11ClipIsTextTarget(const x11ClipRequest& request)
+{
+    return (request.target == cString(GWS_CLIPBOARD_UTF8)) ||
+           (request.target == cString(GWS_CLIPBOARD_STRING)) ||
+           (request.target == cString(GWS_CLIPBOARD_TEXT)) ||
+           (request.target == cString("text/plain;charset=utf-8")) ||
+           (request.target == cString("text/plain"));
+}
+
+static bool x11ClipIsValidTextProperty(Display* display, const x11ClipRequest& request,
+                                       Atom type, int format)
+{
+    if (!x11ClipIsTextTarget(request))
+        return true;
+    if (format != 8)
+        return false;
+
+    if (request.target == cString(GWS_CLIPBOARD_TEXT))
+    {
+        return (type == x11ClipAtomOf(display, cString(GWS_CLIPBOARD_UTF8))) ||
+               (type == x11ClipAtomOf(display, cString(GWS_CLIPBOARD_STRING))) ||
+               (type == x11ClipAtomOf(display, cString("COMPOUND_TEXT")));
+    }
+    if (request.target == cString("text/plain;charset=utf-8"))
+    {
+        return (type == request.targetAtom) ||
+               (type == x11ClipAtomOf(display, cString(GWS_CLIPBOARD_UTF8)));
+    }
+    return type == request.targetAtom;
 }
 
 // Target names from the packed atoms of a TARGETS reply
@@ -262,15 +333,22 @@ void x11ClipOnSelectionNotify(const XSelectionEvent& event)
     int32 index = -1;
     for (uint32 i = 0; i < requests.getSize(); i++)
     {
-        if (!requests[i].notified && (requests[i].selAtom == event.selection) &&
-            (requests[i].targetAtom == event.target))
+        bool match = (event.property != None) ? (requests[i].property == event.property) :
+            ((requests[i].selAtom == event.selection) && (requests[i].targetAtom == event.target));
+        if (!requests[i].notified && match)
         {
             index = (int32)i;
             break;
         }
     }
     if (index < 0)
+    {
+        // A late SelectionNotify from a timed-out request must not leave its
+        // property behind to be mistaken for data on a later request.
+        if (event.property != None)
+            XDeleteProperty(x11GetDisplay().m_display, event.requestor, event.property);
         return;
+    }
 
     x11ClipRequest& request = requests[(uint32)index];
     request.notified = true;
@@ -282,8 +360,9 @@ void x11ClipOnSelectionNotify(const XSelectionEvent& event)
 
     Display* display = x11GetDisplay().m_display;
     Atom type = None;
+    int format = 0;
     cArray<uint8> data;
-    bool read = x11ClipReadProperty(display, event.requestor, event.property, type, data);
+    bool read = x11ClipReadProperty(display, event.requestor, event.property, type, format, data);
     XDeleteProperty(display, event.requestor, event.property);
     if (!read)
     {
@@ -293,12 +372,26 @@ void x11ClipOnSelectionNotify(const XSelectionEvent& event)
 
     if (type == x11ClipAtomsOf(display).incr)
     {
+        if ((format != 32) || (data.getSize() != 4))
+        {
+            x11ClipFinish((uint32)index, false);
+            return;
+        }
         // The size hint is not needed: the chunks end with a zero length one
         request.incr = true;
         request.data.changeSize(0);
+        request.dataType = None;
+        request.dataFormat = 0;
         request.deadline = cGwsLibrary::nowMs() + X11_CLIP_TIMEOUT_MS;
         return;
     }
+    if (!x11ClipIsValidTextProperty(display, request, type, format))
+    {
+        x11ClipFinish((uint32)index, false);
+        return;
+    }
+    request.dataType = type;
+    request.dataFormat = format;
     request.data = data;
     x11ClipFinish((uint32)index, true);
 }
@@ -314,10 +407,21 @@ bool x11ClipOnIncrChunk(const XPropertyEvent& event)
 
         Display* display = x11GetDisplay().m_display;
         Atom type = None;
+        int format = 0;
         cArray<uint8> chunk;
-        bool read = x11ClipReadProperty(display, g_clipWindow, event.atom, type, chunk);
+        bool read = x11ClipReadProperty(display, g_clipWindow, event.atom, type, format, chunk);
         XDeleteProperty(display, g_clipWindow, event.atom);
-        if (!read)
+        if (!read || !x11ClipIsValidTextProperty(display, requests[i], type, format))
+        {
+            x11ClipFinish(i, false);
+            return true;
+        }
+        if (requests[i].dataType == None)
+        {
+            requests[i].dataType = type;
+            requests[i].dataFormat = format;
+        }
+        else if ((requests[i].dataType != type) || (requests[i].dataFormat != format))
         {
             x11ClipFinish(i, false);
             return true;
@@ -325,6 +429,11 @@ bool x11ClipOnIncrChunk(const XPropertyEvent& event)
         if (chunk.getSize() == 0)
         {
             x11ClipFinish(i, true);
+            return true;
+        }
+        if (requests[i].data.getSize() > (X11_CLIP_MAX_BYTES - chunk.getSize()))
+        {
+            x11ClipFinish(i, false);
             return true;
         }
         requests[i].data.append(chunk);
@@ -368,9 +477,13 @@ void cGwsLibraryOs::clipboardRequest(uint32 requestId, GwsClipboardSelection sel
     Window window = x11ClipEnsureWindow();
     x11ClipAtoms& atoms = x11ClipAtomsOf(d.m_display);
 
-    // One property per request, so the answers never mix
+    // A separate, monotonic property atom per conversion prevents a late
+    // SelectionNotify from satisfying a later request for the same target.
     char propertyName[64];
-    snprintf(propertyName, sizeof(propertyName), "GWS_CLIPBOARD_%u", (unsigned)requestId);
+    unsigned long long propertyId = (unsigned long long)g_clipNextPropertyId++;
+    if (g_clipNextPropertyId == 0)
+        g_clipNextPropertyId = 1;
+    snprintf(propertyName, sizeof(propertyName), "GWS_CLIPBOARD_REQUEST_%llu", propertyId);
 
     x11ClipRequest request;
     request.id = requestId;
@@ -380,11 +493,14 @@ void cGwsLibraryOs::clipboardRequest(uint32 requestId, GwsClipboardSelection sel
     request.targetAtom = (target == cString(GWS_CLIPBOARD_TARGETS)) ?
         atoms.targets : x11ClipAtomOf(d.m_display, target);
     request.property = XInternAtom(d.m_display, propertyName, False);
+    request.dataType = None;
+    request.dataFormat = 0;
     request.notified = false;
     request.incr = false;
     request.deadline = cGwsLibrary::nowMs() + X11_CLIP_TIMEOUT_MS;
     x11ClipRequests().append(request);
 
+    XDeleteProperty(d.m_display, window, request.property);
     XConvertSelection(d.m_display, request.selAtom, request.targetAtom, request.property,
                       window, CurrentTime);
     XFlush(d.m_display);
