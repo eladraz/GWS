@@ -42,6 +42,7 @@
 #include "xStl/types.h"
 #include "xStl/data/string.h"
 #include "GWS/gwsdef.h"
+#include "GWS/fontFace.h"
 
 
 /*
@@ -91,6 +92,10 @@ public:
 
     // The name of the font
     cString tmFontName;
+
+    // Faces and families which serve the text before the named font does
+    // (see fontFace.h). Empty: the named font alone. The Cocoa backend only.
+    cSmartPtr<cFontStack> tmStack;
 };
 
 #endif // __TBA_STL_GWS_FONT_H

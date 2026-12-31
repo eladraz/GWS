@@ -165,6 +165,7 @@
   <ItemGroup>
     <ClCompile Include="tests.cpp" />
     <ClCompile Include="test_color.cpp" />
+    <ClCompile Include="test_fontFace.cpp" />
     <ClCompile Include="test_font.cpp" />
     <ClCompile Include="test_imageFont.cpp" />
     <ClCompile Include="test_point.cpp" />

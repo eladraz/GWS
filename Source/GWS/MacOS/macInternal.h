@@ -197,6 +197,18 @@ public:
 CTFontRef macCreateFont(const cFont& font);
 
 /*
+ * The CoreText font of a stack which gives the line its metrics, or NULL when
+ * no choice of it can be made (caller owns the reference). mac_font.mm.
+ */
+CTFontRef macCreatePrimaryFont(const cFontStack& stack, CGFloat size);
+
+/*
+ * One line of 'text' whose characters are drawn with the choices of 'stack',
+ * and with 'fallback' where none serves (caller owns the line). mac_font.mm.
+ */
+CTLineRef macCreateStackLine(const cFontStack& stack, CTFontRef fallback, CFStringRef text);
+
+/*
  * Returns the default GUI font description used by new DCs.
  * Implemented in mac_dc.mm.
  */

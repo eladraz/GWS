@@ -131,6 +131,9 @@
     <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\color.cpp">
       <Filter>Source Files\GWS\WindowsOS</Filter>
     </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\font_os.cpp">
+      <Filter>Source Files\GWS\WindowsOS</Filter>
+    </ClCompile>
     <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\dc_os.cpp">
       <Filter>Source Files\GWS\WindowsOS</Filter>
     </ClCompile>
@@ -162,6 +165,9 @@
       <Filter>Source Files\GWS</Filter>
     </ClCompile>
     <ClCompile Include="$(GWS_PATH)\Source\GWS\exception.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\fontFace.cpp">
       <Filter>Source Files\GWS</Filter>
     </ClCompile>
     <ClCompile Include="$(GWS_PATH)\Source\GWS\font.cpp">
@@ -437,6 +443,9 @@
       <Filter>Header Files\GWS</Filter>
     </ClInclude>
     <ClInclude Include="$(GWS_PATH)\Include\GWS\event.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\fontFace.h">
       <Filter>Header Files\GWS</Filter>
     </ClInclude>
     <ClInclude Include="$(GWS_PATH)\Include\GWS\font.h">

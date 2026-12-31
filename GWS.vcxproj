@@ -184,6 +184,7 @@
     <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\app_win_os_msg.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\color.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\dc_os.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\font_os.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\display_os.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\shapedc.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\WindowsOS\shapes.cpp" />
@@ -195,6 +196,7 @@
     <ClCompile Include="$(GWS_PATH)\Source\GWS\editbox.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\exception.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\font.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\fontFace.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\gwsPrecompiled.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
@@ -293,6 +295,7 @@
     <ClInclude Include="$(GWS_PATH)\Include\GWS\exception.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\event.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\font.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\fontFace.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\gwsPrecompiled.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\gwsdef.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\hdc.h" />

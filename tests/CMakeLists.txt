@@ -139,6 +139,7 @@ set(GWS_TEST_SOURCES
 	test_cursor.cpp
 	test_cursorImage.cpp
 	test_font.cpp
+	test_fontFace.cpp
 	test_imageFont.cpp
 	test_imageBackend.cpp
 	test_imageBackendApi.cpp

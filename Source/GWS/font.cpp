@@ -58,7 +58,8 @@ bool cFont::operator == (const cFont& other) const
     return ((tmHeight   == other.tmHeight) &&
             (tmItalic   == other.tmItalic) &&
             (tmBold     == other.tmBold) &&
-            (tmFontName == other.tmFontName));
+            (tmFontName == other.tmFontName) &&
+            (tmStack.getPointer() == other.tmStack.getPointer()));
 }
 
 bool cFont::operator != (const cFont& other) const

@@ -109,14 +109,50 @@ static CFStringRef macCreateString(const character* text, uint length)
     return result;
 }
 
+////////////////////////////////////////////////////////////////////////////
+// The named font
+
 /*
- * Create a single line of text with 'font'. The caller owns the result.
+ * Create a CoreText font named 'name' (or the system UI font when the name
+ * is empty or unknown) with the given point size.
  */
-static CTLineRef macCreateLine(CTFontRef font,
+static CTFontRef macCreateBaseFont(const cString& name, CGFloat size)
+{
+    CTFontRef font = NULL;
+    if (name.length() > 0)
+    {
+        CFStringRef fontName = macCreateString(name.getBuffer(), name.length());
+        font = CTFontCreateWithName(fontName, size, NULL);
+        CFRelease(fontName);
+    }
+    if (font == NULL)
+        font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, size, NULL);
+    return font;
+}
+
+/*
+ * Create a single line of text with 'font', which is the CoreText font of
+ * 'description'. The caller owns the result.
+ */
+static CTLineRef macCreateLine(const cFont& description,
+                               CTFontRef font,
                                const character* text,
                                uint length)
 {
     CFStringRef string = macCreateString(text, length);
+
+    const cFontStack* stack = description.tmStack.getPointer();
+    if (stack != NULL)
+    {
+        // The stack's characters which no choice serves use the named font.
+        cFont named(description);
+        named.tmStack = cSmartPtr<cFontStack>();
+        CTFontRef fallback = macCreateBaseFont(named.tmFontName, CTFontGetSize(font));
+        CTLineRef line = macCreateStackLine(*stack, fallback, string);
+        CFRelease(fallback);
+        CFRelease(string);
+        return line;
+    }
 
     const void* keys[]   = { kCTFontAttributeName, kCTForegroundColorFromContextAttributeName };
     const void* values[] = { font, kCFBooleanTrue };
@@ -206,24 +242,6 @@ static void macDrawImage(CGContextRef context,
 ////////////////////////////////////////////////////////////////////////////
 // Fonts
 
-/*
- * Create a CoreText font named 'name' (or the system UI font when the name
- * is empty or unknown) with the given point size.
- */
-static CTFontRef macCreateBaseFont(const cString& name, CGFloat size)
-{
-    CTFontRef font = NULL;
-    if (name.length() > 0)
-    {
-        CFStringRef fontName = macCreateString(name.getBuffer(), name.length());
-        font = CTFontCreateWithName(fontName, size, NULL);
-        CFRelease(fontName);
-    }
-    if (font == NULL)
-        font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, size, NULL);
-    return font;
-}
-
 cFont macGetDefaultFont()
 {
     // The system UI font, 13 pixels high
@@ -234,6 +252,16 @@ CTFontRef macCreateFont(const cFont& font)
 {
     CGFloat height = (font.tmHeight > 0) ? (CGFloat)font.tmHeight : 13.0;
 
+    // A stack's metrics are those of its first font. Its size is the em when
+    // it says so.
+    const cFontStack* stack = font.tmStack.getPointer();
+    if ((stack != NULL) && stack->emSize)
+    {
+        CTFontRef primary = macCreatePrimaryFont(*stack, height);
+        if (primary != NULL)
+            return primary;
+    }
+
     // The GWS height is the cell height (ascent + descent) like Win32. Scale
     // the point size so the cell of the font is 'height' pixels.
     CTFontRef measure = macCreateBaseFont(font.tmFontName, height);
@@ -243,6 +271,15 @@ CTFontRef macCreateFont(const cFont& font)
     CGFloat size = height;
     if (cell > 0)
         size = height * height / (CGFloat)cell;
+
+    if (stack != NULL)
+    {
+        CTFontRef primary = macCreatePrimaryFont(*stack, stack->emSize ? height : size);
+        if (primary != NULL)
+            return primary;
+        if (stack->emSize)
+            size = height;
+    }
 
     CTFontRef result = macCreateBaseFont(font.tmFontName, size);
 
@@ -417,7 +454,7 @@ void cDcOs::textOut(const cDisplay& display,
                     const character* message,
                     uint len)
 {
-    CTLineRef line = macCreateLine(dc->m_font, message, len);
+    CTLineRef line = macCreateLine(dc->m_fontDesc, dc->m_font, message, len);
     guint width = macLineWidth(line);
     guint ascent = macFontAscent(dc->m_font);
     guint height = ascent + macFontDescent(dc->m_font);
@@ -442,7 +479,7 @@ void cDcOs::transTextOut(const cDisplay&  display,
                          const character* message,
                          uint             len)
 {
-    CTLineRef line = macCreateLine(dc->m_font, message, len);
+    CTLineRef line = macCreateLine(dc->m_fontDesc, dc->m_font, message, len);
     guint ascent = macFontAscent(dc->m_font);
 
     macDrawLine(dc, line, x, y + ascent);
@@ -474,7 +511,7 @@ guint cDcOs::getTextWidth(const cDisplay&  display,
                           const cFont&     font)
 {
     CTFontRef ctFont = macCreateFont(font);
-    CTLineRef line = macCreateLine(ctFont, text, length);
+    CTLineRef line = macCreateLine(font, ctFont, text, length);
     guint width = macLineWidth(line);
 
     CFRelease(line);

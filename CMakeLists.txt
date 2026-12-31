@@ -116,6 +116,7 @@ list(APPEND GWS_LIB_FILES
 	Source/GWS/editbox.cpp
 	Source/GWS/exception.cpp
 	Source/GWS/font.cpp
+	Source/GWS/fontFace.cpp
 	Source/GWS/gwsdef.cpp
 	Source/GWS/keycode.cpp
 	Source/GWS/keysym.cpp
@@ -205,6 +206,7 @@ if(GWS_BACKEND STREQUAL "Cocoa")
 		Source/GWS/MacOS/mac_main.mm
 		Source/GWS/MacOS/mac_display.mm
 		Source/GWS/MacOS/mac_dc.mm
+		Source/GWS/MacOS/mac_font.mm
 		Source/GWS/MacOS/mac_color.mm
 		Source/GWS/MacOS/mac_pixmap.mm
 		Source/GWS/MacOS/mac_shapedc.mm
@@ -217,6 +219,7 @@ elseif(GWS_BACKEND STREQUAL "Win32")
 		Source/GWS/WindowsOS/app_win_os_msg.cpp
 		Source/GWS/WindowsOS/color.cpp
 		Source/GWS/WindowsOS/dc_os.cpp
+		Source/GWS/WindowsOS/font_os.cpp
 		Source/GWS/WindowsOS/display_os.cpp
 		Source/GWS/WindowsOS/HashWindowFunc.cpp
 		Source/GWS/WindowsOS/library_os.cpp
@@ -252,6 +255,7 @@ else()
 		Source/GWS/UnixOS/x11_wnd.cpp
 		Source/GWS/UnixOS/x11_display.cpp
 		Source/GWS/UnixOS/x11_dc.cpp
+		Source/GWS/UnixOS/x11_font.cpp
 		Source/GWS/UnixOS/x11_color.cpp
 		Source/GWS/UnixOS/x11_pixmap.cpp
 		Source/GWS/UnixOS/x11_shapedc.cpp
