@@ -222,8 +222,14 @@ void cSearchBox::range(cDC& dc, const cFont& font, uint limit, bool useCaret,
     }
 
     finish = caret;
-    if (finish < length && dc.getTextWidth(text.part(start, length), font) > limit)
+    if (finish < length)
     {
+        // Text which fits is shown whole, wherever the caret is.
+        if (dc.getTextWidth(text.part(start, length), font) <= limit)
+        {
+            finish = length;
+            return;
+        }
         uint fits = finish;
         uint tooWide = length;
         while (next(text, fits) < tooWide)
