@@ -33,8 +33,9 @@
 #define __TBA_STL_GWS_KEYCODE_H
 
 
-/*
- * keycode.h
+/**
+ * @file keycode.h
+ * @brief Keyboard input codes and text classification.
  *
  * This file describes the GWS - 'Character' data-struct. The character
  * is the data-type for describing character that was entered via the
@@ -51,9 +52,7 @@
  *
  * TODO: Convert this file to fully support in Unicode...
  *
- * Author: Elad Raz <e@eladraz.com>
- *
- * Author: Elad Raz <e@eladraz.com>
+ * @author Elad Raz
  */
 #include "xStl/types.h"
 #include "xStl/data/char.h"
@@ -120,6 +119,8 @@ public:
 #define GWS_VK_PAGEDOWN       0xFF22
 #define GWS_VK_END            0xFF23
 #define GWS_VK_HOME           0xFF24
+/** @brief F11 function key, distinct from a printable character. */
+#define GWS_VK_F11            0xFF7A
 
 /*
 #define GWS_VK_SELECT         0x29

@@ -469,6 +469,7 @@ static void x11SnapshotParent(cX11Window* parent, const cRect& region,
 static void x11FreeWindow(cX11Window* w)
 {
     cX11Display& d = x11GetDisplay();
+    x11CancelDropForWindow(w->m_window);
     if (g_x11Capture == w)
         x11ReleaseCapture();
 
@@ -676,7 +677,10 @@ void x11WindowConfigured(cX11Window* window)
 void x11WindowClosed(cX11Window* window)
 {
     // Already closed (or never registered): nothing to dispatch
-    if ((window == NULL) || (window->m_object == NULL))
+    if (window == NULL)
+        return;
+    x11CancelDropForWindow(window->m_window);
+    if (window->m_object == NULL)
         return;
 
     if (g_x11Capture == window)
@@ -733,6 +737,7 @@ H_WND cWndOs::createWindow(const cDisplay&   display,
     w->m_window = None;
     w->m_isDesktop = false;
     w->m_isTopLevel = isTopLevel;
+    w->m_acceptDrops = false;
     w->m_name = windowName;
     w->m_useBackground = (flags & cWnd::GWS_WNDFLAGS_USEBACKGROUND) != 0;
     w->m_background = GWS_RGB(background.getRedChannel(),
@@ -821,6 +826,57 @@ void cWndOs::makeExtraData(cWnd *window)
     cX11Window* w = window->getHandle();
     if (w != NULL)
         w->ensureBackBuffer();
+}
+
+bool cWndOs::toggleFullscreen(cWnd* window)
+{
+    if (window == NULL)
+        return false;
+    cX11Window* w = window->getHandle();
+    if ((w == NULL) || !w->m_isTopLevel || (w->m_window == None))
+        return false;
+
+    cX11Display& d = x11GetDisplay();
+    Atom state = XInternAtom(d.m_display, "_NET_WM_STATE", False);
+    Atom fullscreen = XInternAtom(d.m_display, "_NET_WM_STATE_FULLSCREEN", False);
+    XEvent event;
+    event.xclient.type = ClientMessage;
+    event.xclient.serial = 0;
+    event.xclient.send_event = True;
+    event.xclient.display = d.m_display;
+    event.xclient.window = w->m_window;
+    event.xclient.message_type = state;
+    event.xclient.format = 32;
+    event.xclient.data.l[0] = 2; // _NET_WM_STATE_TOGGLE
+    event.xclient.data.l[1] = (long)fullscreen;
+    event.xclient.data.l[2] = 0;
+    event.xclient.data.l[3] = 1; // normal application request
+    event.xclient.data.l[4] = 0;
+
+    bool sent = XSendEvent(d.m_display, d.m_root, False,
+                           SubstructureRedirectMask | SubstructureNotifyMask,
+                           &event) != 0;
+    XFlush(d.m_display);
+    return sent;
+}
+
+void cWndOs::enableDrops(cWnd* window)
+{
+    if (window == NULL)
+        return;
+    cX11Window* w = window->getHandle();
+    if ((w == NULL) || (w->m_window == None) || (w->m_object != window))
+        return;
+
+    cX11Display& d = x11GetDisplay();
+    Atom aware = XInternAtom(d.m_display, "XdndAware", False);
+    unsigned long version = 5;
+    XChangeProperty(d.m_display, w->m_window, aware, XA_ATOM, 32,
+                    PropModeReplace, (const unsigned char*)&version, 1);
+    XSelectInput(d.m_display, w->m_window,
+                 X11_WINDOW_EVENT_MASK | PropertyChangeMask);
+    w->m_acceptDrops = true;
+    XFlush(d.m_display);
 }
 
 void cWndOs::registerWindowCallback(const cDisplay & display,
@@ -927,6 +983,7 @@ H_WND cWndOs::getDesktopWindow(const cDisplay &disp)
         g_x11Desktop->m_window = d.m_root;
         g_x11Desktop->m_isDesktop = true;
         g_x11Desktop->m_isTopLevel = false;
+        g_x11Desktop->m_acceptDrops = false;
         g_x11Desktop->m_useBackground = false;
         g_x11Desktop->m_background = 0;
         g_x11Desktop->m_backBuffer = None;

@@ -81,7 +81,7 @@
  * The view of a GWS window (the content view of a top-level window or a
  * subview of the parent window). Flipped so that the origin is upper-left.
  */
-@interface GWSView : NSView
+@interface GWSView : NSView <NSDraggingDestination>
 {
 @public
     cMacWindow* m_macWindow;
@@ -332,6 +332,7 @@ static bool macSpecialKey(unsigned short keyCode, gchar& key)
     case 0x4C: key = GWS_VK_RETURN;   return true;   // kVK_ANSI_KeypadEnter
     case 0x30: key = GWS_VK_TAB;      return true;   // kVK_Tab
     case 0x35: key = GWS_VK_ESCAPE;   return true;   // kVK_Escape
+    case 0x67: key = GWS_VK_F11;      return true;   // kVK_F11
     default:   return false;
     }
 }
@@ -448,6 +449,9 @@ static void macFreeWindow(cMacWindow* w)
     // Stop the callbacks from reaching the window being freed
     if (keepView != nil)
         keepView->m_macWindow = NULL;
+
+    if (keepDelegate != nil)
+        ((GWSWindowDelegate*)keepDelegate)->m_macWindow = NULL;
 
     if (keepWindow != nil)
     {
@@ -568,6 +572,22 @@ static void macSyncRect(cMacWindow* w)
 
 @implementation GWSWindowDelegate
 
+- (BOOL)windowShouldClose:(NSWindow*)sender
+{
+    cMacWindow* w = m_macWindow;
+    if ((w == NULL) || w->m_isDestroyed || (w->m_object == NULL))
+        return YES;
+
+    // Keep both Cocoa objects alive while the callback runs. It may close and
+    // destroy this window; in that case macFreeWindow clears m_macWindow and
+    // the original close request must not close it a second time.
+    GWSWindowDelegate* delegate = self;
+    NSWindow* window = sender;
+    cWnd* object = w->m_object;
+    macGuard([=] { object->onCloseRequest(); });
+    return (delegate->m_macWindow == w) && ([window delegate] == delegate);
+}
+
 - (void)windowWillClose:(NSNotification*)notification
 {
     if (m_macWindow != NULL)
@@ -585,6 +605,31 @@ static void macSyncRect(cMacWindow* w)
 }
 
 @end
+
+static NSArray* macDropURLs(NSPasteboard* pasteboard)
+{
+    NSArray* urls = [pasteboard readObjectsForClasses:@[[NSURL class]]
+                                              options:@{NSPasteboardURLReadingFileURLsOnlyKey: @NO}];
+    if ([urls count] != 0)
+        return urls;
+
+    // Older drag sources may only publish the legacy filename list.
+    NSArray* paths = [pasteboard propertyListForType:NSFilenamesPboardType];
+    if ([paths count] == 0)
+        return @[];
+
+    NSMutableArray* fileURLs = [NSMutableArray arrayWithCapacity:[paths count]];
+    for (id path in paths)
+    {
+        if ([path isKindOfClass:[NSString class]])
+        {
+            NSURL* url = [NSURL fileURLWithPath:[path stringByStandardizingPath]];
+            if (url != nil)
+                [fileURLs addObject:url];
+        }
+    }
+    return fileURLs;
+}
 
 @implementation GWSView
 
@@ -736,10 +781,64 @@ static void macSyncRect(cMacWindow* w)
         macDispatchEnter(m_macWindow, false);
 }
 
+- (NSDragOperation)draggingEntered:(id<NSDraggingInfo>)sender
+{
+    cMacWindow* w = m_macWindow;
+    if ((w == NULL) || w->m_isDestroyed || (w->m_object == NULL))
+        return NSDragOperationNone;
+
+    return ([macDropURLs([sender draggingPasteboard]) count] != 0) ?
+           NSDragOperationCopy : NSDragOperationNone;
+}
+
+- (NSDragOperation)draggingUpdated:(id<NSDraggingInfo>)sender
+{
+    return [self draggingEntered:sender];
+}
+
+- (BOOL)prepareForDragOperation:(id<NSDraggingInfo>)sender
+{
+    return [macDropURLs([sender draggingPasteboard]) count] != 0;
+}
+
+- (BOOL)performDragOperation:(id<NSDraggingInfo>)sender
+{
+    cMacWindow* w = m_macWindow;
+    if ((w == NULL) || w->m_isDestroyed || (w->m_object == NULL))
+        return NO;
+
+    NSArray* urls = macDropURLs([sender draggingPasteboard]);
+    NSMutableString* uriText = [NSMutableString string];
+    for (NSURL* url in urls)
+    {
+        NSURL* absoluteURL = [url absoluteURL];
+        NSString* uri = [absoluteURL absoluteString];
+        if ((uri == nil) || ([uri length] == 0) || ([absoluteURL scheme] == nil))
+            continue;
+        if ([uriText length] != 0)
+            [uriText appendString:@"\n"];
+        [uriText appendString:uri];
+    }
+    if ([uriText length] == 0)
+        return NO;
+
+    cWnd* object = w->m_object;
+    cString uriList;
+    for (NSUInteger i = 0; i < [uriText length]; i++)
+        uriList += (character)[uriText characterAtIndex:i];
+    bool accepted = false;
+    macGuard([&] { accepted = object->onDrop(uriList); });
+    return accepted ? YES : NO;
+}
+
 - (void)keyDown:(NSEvent*)event
 {
     cMacWindow* w = m_macWindow;
     if (w == NULL)
+        return;
+
+    // F11 toggles fullscreen; holding it should not dispatch repeated presses.
+    if (([event keyCode] == 0x67) && [event isARepeat])
         return;
 
     macUpdateModifiers(w, [event modifierFlags]);
@@ -1299,4 +1398,31 @@ bool cWndOs::isActive(const cDisplay& display, H_WND window)
     if ((window == NULL) || (window->m_window == nil))
         return false;
     return [window->m_window isKeyWindow] ? true : false;
+}
+
+bool cWndOs::toggleFullscreen(cWnd* window)
+{
+    if (window == NULL)
+        return false;
+
+    cMacWindow* w = window->getHandle();
+    if ((w == NULL) || w->m_isDesktop || w->m_isDestroyed || (w->m_window == nil))
+        return false;
+
+    [w->m_window toggleFullScreen:nil];
+    return true;
+}
+
+void cWndOs::enableDrops(cWnd* window)
+{
+    if (window == NULL)
+        return;
+
+    cMacWindow* w = window->getHandle();
+    if ((w == NULL) || w->m_isDesktop || w->m_isDestroyed || (w->m_view == nil))
+        return;
+
+    [w->m_view registerForDraggedTypes:@[NSPasteboardTypeURL,
+                                        NSPasteboardTypeFileURL,
+                                        NSFilenamesPboardType]];
 }

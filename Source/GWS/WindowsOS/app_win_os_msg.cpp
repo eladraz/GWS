@@ -49,14 +49,229 @@
 #include "GWS/wndOs.h"
 #include "GWS/WindowsOS/app_win_os_msg.h"
 
+#include "xStl/data/array.h"
+
 #include <winuser.h>
 #include <commctrl.h>
 #include <windowsx.h>
+#include <shellapi.h>
+
+#ifdef _MSC_VER
+#pragma comment(lib, "shell32.lib")
+#endif
 
 
 /* The window which is currently under the mouse (protected by the lock) */
 static cMutex gws_lastOverLock;
 static cWnd *gws_lastOver = NULL;
+
+
+/*
+ * Convert one UTF-16 Windows filename into an ASCII file URI. URI path bytes
+ * outside the unreserved set are escaped, so spaces, '%' and UTF-8 bytes are
+ * represented without depending on the current Windows code page.
+ */
+static cString gwsFilePathToUri(const unichar* path)
+{
+    int utf8Length = WideCharToMultiByte(CP_UTF8, 0, path, -1, NULL, 0, NULL, NULL);
+    if (utf8Length <= 1)
+        return cString();
+
+    cArray<char> utf8;
+    utf8.changeSize(static_cast<uint>(utf8Length));
+    if (WideCharToMultiByte(CP_UTF8, 0, path, -1, utf8.getBuffer(), utf8Length,
+                            NULL, NULL) == 0)
+    {
+        return cString();
+    }
+
+    bool isUncPath = (utf8.getBuffer()[0] == '\\') &&
+                     (utf8.getBuffer()[1] == '\\');
+    cString uri(isUncPath ? "file:" : "file:///");
+    static const char hex[] = "0123456789ABCDEF";
+
+    for (int i = 0; utf8.getBuffer()[i] != '\0'; ++i)
+    {
+        unsigned char value = static_cast<unsigned char>(utf8.getBuffer()[i]);
+        if (value == '\\')
+        {
+            uri += '/';
+        }
+        else if (((value >= 'A') && (value <= 'Z')) ||
+                 ((value >= 'a') && (value <= 'z')) ||
+                 ((value >= '0') && (value <= '9')) ||
+                 (value == '-') || (value == '.') || (value == '_') ||
+                 (value == '~') || (value == '/') || (value == ':'))
+        {
+            uri += static_cast<char>(value);
+        }
+        else
+        {
+            uri += '%';
+            uri += hex[value >> 4];
+            uri += hex[value & 0x0f];
+        }
+    }
+
+    return uri;
+}
+
+static bool gwsIsUrlShortcut(const unichar* path)
+{
+    uint length = 0;
+    uint filenameStart = 0;
+    while (path[length] != 0)
+    {
+        if ((path[length] == '\\') || (path[length] == '/'))
+            filenameStart = length + 1;
+        ++length;
+    }
+
+    if (length - filenameStart < 4)
+        return false;
+
+    uint extension = length - 4;
+    unichar first = path[extension + 1];
+    unichar second = path[extension + 2];
+    unichar third = path[extension + 3];
+    if (first >= 'A' && first <= 'Z') first += 'a' - 'A';
+    if (second >= 'A' && second <= 'Z') second += 'a' - 'A';
+    if (third >= 'A' && third <= 'Z') third += 'a' - 'A';
+
+    return (path[extension] == '.') && (first == 'u') &&
+           (second == 'r') && (third == 'l');
+}
+
+static bool gwsIsHexDigit(char value)
+{
+    return ((value >= '0') && (value <= '9')) ||
+           ((value >= 'A') && (value <= 'F')) ||
+           ((value >= 'a') && (value <= 'f'));
+}
+
+static cString gwsInternetUrlToUri(const unichar* url)
+{
+    // Only accept values with a syntactically valid URI scheme before the ':'.
+    if (!(((url[0] >= 'A') && (url[0] <= 'Z')) ||
+          ((url[0] >= 'a') && (url[0] <= 'z'))))
+    {
+        return cString();
+    }
+
+    uint schemeEnd = 1;
+    while (url[schemeEnd] != 0)
+    {
+        unichar value = url[schemeEnd];
+        if (value == ':')
+            break;
+        if (!(((value >= 'A') && (value <= 'Z')) ||
+              ((value >= 'a') && (value <= 'z')) ||
+              ((value >= '0') && (value <= '9')) ||
+              (value == '+') || (value == '-') || (value == '.')))
+        {
+            return cString();
+        }
+        ++schemeEnd;
+    }
+    if (url[schemeEnd] != ':')
+        return cString();
+
+    int utf8Length = WideCharToMultiByte(CP_UTF8, 0, url, -1, NULL, 0, NULL, NULL);
+    if (utf8Length <= 1)
+        return cString();
+
+    cArray<char> utf8;
+    utf8.changeSize(static_cast<uint>(utf8Length));
+    if (WideCharToMultiByte(CP_UTF8, 0, url, -1, utf8.getBuffer(), utf8Length,
+                            NULL, NULL) == 0)
+    {
+        return cString();
+    }
+
+    cString uri;
+    static const char hex[] = "0123456789ABCDEF";
+    for (int i = 0; utf8.getBuffer()[i] != '\0'; ++i)
+    {
+        unsigned char value = static_cast<unsigned char>(utf8.getBuffer()[i]);
+        if (((value >= 'A') && (value <= 'Z')) ||
+            ((value >= 'a') && (value <= 'z')) ||
+            ((value >= '0') && (value <= '9')) ||
+            (value == '-') || (value == '.') || (value == '_') || (value == '~') ||
+            (value == ':') || (value == '/') || (value == '?') || (value == '#') ||
+            (value == '[') || (value == ']') || (value == '@') || (value == '!') ||
+            (value == '$') || (value == '&') || (value == '\'') || (value == '(') ||
+            (value == ')') || (value == '*') || (value == '+') || (value == ',') ||
+            (value == ';') || (value == '='))
+        {
+            uri += static_cast<char>(value);
+        }
+        else if ((value == '%') && (utf8.getBuffer()[i + 1] != '\0') &&
+                 (utf8.getBuffer()[i + 2] != '\0') &&
+                 gwsIsHexDigit(utf8.getBuffer()[i + 1]) &&
+                 gwsIsHexDigit(utf8.getBuffer()[i + 2]))
+        {
+            uri += '%';
+            uri += utf8.getBuffer()[i + 1];
+            uri += utf8.getBuffer()[i + 2];
+            i += 2;
+        }
+        else
+        {
+            uri += '%';
+            uri += hex[value >> 4];
+            uri += hex[value & 0x0f];
+        }
+    }
+
+    return uri;
+}
+
+static cString gwsReadUrlShortcut(const unichar* path)
+{
+    const DWORD bufferSize = 32768;
+    cArray<unichar> url;
+    url.changeSize(static_cast<uint>(bufferSize));
+    DWORD length = GetPrivateProfileStringW(L"InternetShortcut", L"URL", L"",
+                                             url.getBuffer(), bufferSize, path);
+    if ((length == 0) || (length >= bufferSize - 1))
+        return cString();
+
+    return gwsInternetUrlToUri(url.getBuffer());
+}
+
+static void gwsDispatchFileDrop(cWnd* window, HDROP drop)
+{
+    cString uriList;
+    UINT count = DragQueryFileW(drop, 0xffffffff, NULL, 0);
+    for (UINT i = 0; i < count; ++i)
+    {
+        UINT pathLength = DragQueryFileW(drop, i, NULL, 0);
+        if (pathLength == 0)
+            continue;
+
+        cArray<unichar> path;
+        path.changeSize(static_cast<uint>(pathLength) + 1);
+        if (DragQueryFileW(drop, i, path.getBuffer(), pathLength + 1) == 0)
+            continue;
+
+        cString uri;
+        if (gwsIsUrlShortcut(path.getBuffer()))
+            uri = gwsReadUrlShortcut(path.getBuffer());
+        if (uri.length() == 0)
+            uri = gwsFilePathToUri(path.getBuffer());
+        if (uri.length() != 0)
+        {
+            uriList += uri;
+            uriList += '\n';
+        }
+    }
+
+    // The HDROP handle belongs to the system and must be released before the
+    // application callback, which may close or delete this cWnd.
+    DragFinish(drop);
+    if (uriList.length() != 0)
+        window->onDrop(uriList);
+}
 
 
 /*
@@ -168,6 +383,14 @@ void GWSWindowsDispatch(cWnd *mWnd, UINT message, WPARAM wParam, LPARAM lParam)
 
     case WM_DESTROY:
         {
+            // Free fullscreen state if the window is closed before the caller
+            // toggles fullscreen off. Windows removes properties at destruction
+            // but does not own the value stored in one.
+            HANDLE fullscreenState = RemoveProp(
+                mWnd->getHandle(), TEXT("GWS_FULLSCREEN_STATE"));
+            if (fullscreenState != NULL)
+                GlobalFree((HGLOBAL)fullscreenState);
+
             // The window is going away, it can't stay the window under the mouse
             cLock lock(gws_lastOverLock);
             if (gws_lastOver == mWnd)
@@ -176,6 +399,10 @@ void GWSWindowsDispatch(cWnd *mWnd, UINT message, WPARAM wParam, LPARAM lParam)
             }
         }
         mWnd->onDestroy();
+        break;
+
+    case WM_DROPFILES:
+        gwsDispatchFileDrop(mWnd, (HDROP)wParam);
         break;
 
     case WM_MOUSEWHEEL:
@@ -259,6 +486,10 @@ void GWSWindowsDispatch(cWnd *mWnd, UINT message, WPARAM wParam, LPARAM lParam)
         if (mWnd->hHandleExtra.m_isControlDown) flags |= cWnd::ControlDown;
         if (mWnd->hHandleExtra.m_isShiftDown) flags |= cWnd::ShiftDown;
 
+        // Ignore auto-repeat WM_KEYDOWN messages for F11.
+        if ((wParam == VK_F11) && (lParam & (1L << 30)))
+            break;
+
         switch (wParam)
         {
         case VK_SHIFT:   mWnd->hHandleExtra.m_isShiftDown = true;
@@ -277,6 +508,7 @@ void GWSWindowsDispatch(cWnd *mWnd, UINT message, WPARAM wParam, LPARAM lParam)
         case VK_HOME:    mWnd->onChar(flags, GWS_VK_HOME);       break;
         case VK_PRIOR:   mWnd->onChar(flags, GWS_VK_PAGEUP);     break;
         case VK_NEXT:    mWnd->onChar(flags, GWS_VK_PAGEDOWN);   break;
+        case VK_F11:     mWnd->onChar(flags, GWS_VK_F11);        break;
         }
         break;
 

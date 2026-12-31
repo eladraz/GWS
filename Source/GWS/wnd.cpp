@@ -170,6 +170,25 @@ void cWnd::close()
     cWndOs::destroyWindow(this);
 }
 
+bool cWnd::toggleFullscreen()
+{
+    return hHandle != H_WND_NULL && cWndOs::toggleFullscreen(this);
+}
+
+void cWnd::enableDrops()
+{
+    if (hHandle != H_WND_NULL) cWndOs::enableDrops(this);
+}
+
+void cWnd::onCloseRequest()
+{
+}
+
+bool cWnd::onDrop(const cString& uriList)
+{
+    return false;
+}
+
 const cWnd* cWnd::getDesktop(const cDisplay& disp)
 {
     static cWnd desktopWindow;

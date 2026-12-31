@@ -33,13 +33,10 @@
 #ifndef __TBA_STL_GWS_WNDOS_H
 #define __TBA_STL_GWS_WNDOS_H
 
-/*
- * wndOs.h
- *
- * Declare a standard function for the windowing system. Any OS that wishes to
- * use the GWS library should implement this class.
- *
- * Author: Elad Raz <e@eladraz.com>
+/**
+ * @file wndOs.h
+ * @brief Platform operations used by cWnd.
+ * @author Elad Raz
  */
 
 /* Include files */
@@ -51,14 +48,7 @@
 #include "GWS/wnd.h"
 #include "GWS/rect.h"
 
-/*
- * class cWndOs
- *
- * Interface for operation-system function which should be implement in order
- * to use the GWS system.
- *
- * Author: Elad Raz <e@eladraz.com>
- */
+/** @brief Dispatch window operations to the selected native backend. */
 class cWndOs
 {
 public:
@@ -136,6 +126,19 @@ public:
      * window  - The class for the window.
      */
     static void destroyWindow(cWnd* window);
+
+    /**
+     * @brief Submit a native full-screen toggle request.
+     * @param window Top-level window owned by the caller.
+     * @return True if the request was submitted, not necessarily completed.
+     */
+    static bool toggleFullscreen(cWnd* window);
+
+    /**
+     * @brief Register a window as a native drop target.
+     * @param window Live window that will receive cWnd::onDrop() callbacks.
+     */
+    static void enableDrops(cWnd* window);
 
     /*
      * Request to refresh the window. After a call to this function the

@@ -32,25 +32,14 @@
 #ifndef __TBA_STL_GWS_WND_H
 #define __TBA_STL_GWS_WND_H
 
-/*
- * wnd.h
- *
- * Declare on an abstract class which every windowing operation system must
- * implement it. The concept of 'Window' is now wrapped in a C++ class.  The
- * window can control a simple attributes, like parent window and location,
- * but the most  important features are the 'Events' which send from the OS
- * to the window control function in-order to control the behavior of the
- * window. Events are divided into several of parts:
- *  - Input events: Such as input from the 'Mouse', mouse movement mouse
- *                  clicks. Keyboard events: character present, clicked,
- *                  released. Light-pen. External devices etc.
- *  - Paint event:  Called when the window should paint part of itself.
- *
- * The method of the events implementation are virtual functions callback
- * as declare in this header file.
- *
- * Author: Elad Raz <e@eladraz.com>
+/**
+ * @file wnd.h
+ * @brief Native windows, drawing and input callbacks.
+ * @author Elad Raz
  */
+
+/** @brief GWS provides full screen, drop registration and close notifications. */
+#define GWS_NATIVE_WINDOW_ACTIONS 1
 
 #include "xStl/types.h"
 #include "xStl/data/string.h"
@@ -64,21 +53,13 @@
 #include "GWS/point.h"
 #include "GWS/keycode.h"
 
-/*
- * class cWnd
- *
- * Interface for 'Window' class. Implements all supported events as empty
- * callback. Communicate with the operation system function for creating
- * a window, create device-content to the window and drawing of the window.
- *
- * Each attached window gets a message-loop engine which dispatch the messages
- * to the virtual handlers function inside the VTBL.
- *
- * Author: Elad Raz <e@eladraz.com>
- */
 // The GWS library mode record (GWS/event.h), used by cWnd::onRawEvent
 struct cGwsEvent;
 
+/**
+ * @brief Wrap a native window and dispatch its events to virtual handlers.
+ * @details Create and operate the window on the thread that pumps GWS events.
+ */
 class cWnd
 {
 public:
@@ -178,6 +159,38 @@ public:
      * Destroy the window. Close the OS window and delete the message loop.
      */
     virtual void close();
+
+    /**
+     * @brief Request a transition into or out of full screen.
+     * @return True if the backend submitted the request for this top-level
+     *    window. The window manager may complete it asynchronously or ignore it.
+     */
+    bool toggleFullscreen();
+
+    /**
+     * @brief Register the current native window to receive onDrop() callbacks.
+     * @details Call after creation. A call without a native handle has no effect.
+     *    Windows accepts shell file drops, including Internet shortcuts.
+     *    Cocoa and X11 also accept URL drops.
+     */
+    void enableDrops();
+
+    /**
+     * @brief Notify the application before the system closes this window.
+     * @details To keep other windows open, select a new main window before
+     *    returning. This callback cannot veto the close. Do not destroy the
+     *    window here. The default implementation does nothing.
+     */
+    virtual void onCloseRequest();
+
+    /**
+     * @brief Handle a native drop after enableDrops().
+     * @param uriList Newline-separated URIs with percent-encoded file names.
+     *    The reference is valid only during the callback. Validate each URI
+     *    before opening it or reading a local file.
+     * @return True if the application accepted the drop. The default is false.
+     */
+    virtual bool onDrop(const cString& uriList);
 
     /*
      * Copy constructor, operator =

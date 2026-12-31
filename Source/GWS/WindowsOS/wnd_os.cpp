@@ -62,6 +62,40 @@
 #include <windows.h>
 #include <windef.h>
 #include <winuser.h>
+#include <shellapi.h>
+
+/* State saved while a window is in fullscreen mode. */
+struct cWindowsFullscreenState
+{
+    LONG_PTR m_style;
+    LONG_PTR m_extendedStyle;
+    WINDOWPLACEMENT m_placement;
+};
+
+static const TCHAR gwsWindowsFullscreenProperty[] = TEXT("GWS_FULLSCREEN_STATE");
+
+static bool gwsSetWindowLongPtr(HWND window, int index, LONG_PTR value)
+{
+    SetLastError(ERROR_SUCCESS);
+    LONG_PTR previous = SetWindowLongPtr(window, index, value);
+    return (previous != 0) || (GetLastError() == ERROR_SUCCESS);
+}
+
+static bool gwsHasFullscreenState(HWND window, HANDLE state)
+{
+    return IsWindow(window) &&
+           (GetProp(window, gwsWindowsFullscreenProperty) == state);
+}
+
+static void gwsReleaseFullscreenState(HWND window, HANDLE expectedState)
+{
+    if (gwsHasFullscreenState(window, expectedState))
+    {
+        HANDLE removedState = RemoveProp(window, gwsWindowsFullscreenProperty);
+        if (removedState != NULL)
+            GlobalFree((HGLOBAL)removedState);
+    }
+}
 
 // TODO! Move to singleton objects
 // extern variables, see GWS-Window engine.
@@ -482,4 +516,134 @@ void cWndOs::releaseCapture(const cDisplay& display,
 bool cWndOs::isActive(const cDisplay& display, H_WND window)
 {
     return (GetForegroundWindow() == window);
+}
+
+bool cWndOs::toggleFullscreen(cWnd* window)
+{
+    if ((window == NULL) || !IsWindow(window->getHandle()))
+        return false;
+
+    HWND hWnd = window->getHandle();
+    cWindowsFullscreenState* state =
+        (cWindowsFullscreenState*)GetProp(hWnd, gwsWindowsFullscreenProperty);
+
+    if (state != NULL)
+    {
+        // Window APIs can synchronously dispatch messages that destroy the
+        // window and free its property. Work only from a local copy thereafter.
+        cWindowsFullscreenState savedState = *state;
+        if (!gwsSetWindowLongPtr(hWnd, GWL_STYLE, savedState.m_style) ||
+            !gwsHasFullscreenState(hWnd, (HANDLE)state))
+        {
+            return false;
+        }
+        if (!gwsSetWindowLongPtr(hWnd, GWL_EXSTYLE, savedState.m_extendedStyle) ||
+            !gwsHasFullscreenState(hWnd, (HANDLE)state))
+        {
+            return false;
+        }
+        if (!SetWindowPlacement(hWnd, &savedState.m_placement) ||
+            !gwsHasFullscreenState(hWnd, (HANDLE)state))
+        {
+            return false;
+        }
+
+        if (!SetWindowPos(hWnd, NULL, 0, 0, 0, 0,
+                          SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE |
+                          SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE) ||
+            !gwsHasFullscreenState(hWnd, (HANDLE)state))
+        {
+            return false;
+        }
+
+        HANDLE removedState = RemoveProp(hWnd, gwsWindowsFullscreenProperty);
+        if (removedState != NULL)
+            GlobalFree((HGLOBAL)removedState);
+        return removedState != NULL;
+    }
+
+    cWindowsFullscreenState* newState =
+        (cWindowsFullscreenState*)GlobalAlloc(GPTR, sizeof(cWindowsFullscreenState));
+    if (newState == NULL)
+        return false;
+
+    newState->m_style = GetWindowLongPtr(hWnd, GWL_STYLE);
+    newState->m_extendedStyle = GetWindowLongPtr(hWnd, GWL_EXSTYLE);
+    newState->m_placement.length = sizeof(WINDOWPLACEMENT);
+    if (!GetWindowPlacement(hWnd, &newState->m_placement))
+    {
+        GlobalFree((HGLOBAL)newState);
+        return false;
+    }
+
+    HMONITOR monitor = MonitorFromWindow(hWnd, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO monitorInfo;
+    monitorInfo.cbSize = sizeof(monitorInfo);
+    if ((monitor == NULL) || !GetMonitorInfo(monitor, &monitorInfo))
+    {
+        GlobalFree((HGLOBAL)newState);
+        return false;
+    }
+
+    if (!SetProp(hWnd, gwsWindowsFullscreenProperty, (HANDLE)newState))
+    {
+        GlobalFree((HGLOBAL)newState);
+        return false;
+    }
+
+    // SetWindowLongPtr/SetWindowPos can synchronously destroy this window,
+    // causing WM_DESTROY to remove and free the property value.
+    cWindowsFullscreenState savedState = *newState;
+    if (!gwsHasFullscreenState(hWnd, (HANDLE)newState))
+        return false;
+
+    bool changedStyle = gwsSetWindowLongPtr(
+        hWnd, GWL_STYLE,
+        savedState.m_style & ~((LONG_PTR)WS_OVERLAPPEDWINDOW));
+    if (!changedStyle || !gwsHasFullscreenState(hWnd, (HANDLE)newState))
+    {
+        if (gwsHasFullscreenState(hWnd, (HANDLE)newState))
+            gwsReleaseFullscreenState(hWnd, (HANDLE)newState);
+        return false;
+    }
+
+    bool resized = SetWindowPos(hWnd, HWND_TOP,
+                                monitorInfo.rcMonitor.left, monitorInfo.rcMonitor.top,
+                                monitorInfo.rcMonitor.right - monitorInfo.rcMonitor.left,
+                                monitorInfo.rcMonitor.bottom - monitorInfo.rcMonitor.top,
+                                SWP_FRAMECHANGED | SWP_NOOWNERZORDER | SWP_NOACTIVATE) != 0;
+    if (resized && gwsHasFullscreenState(hWnd, (HANDLE)newState))
+        return true;
+
+    // Roll back only while this state is still owned by the live HWND. If any
+    // rollback call re-enters destruction or a nested fullscreen toggle, leave
+    // the current owner to release its property value.
+    if (!gwsHasFullscreenState(hWnd, (HANDLE)newState))
+        return false;
+    if (!gwsSetWindowLongPtr(hWnd, GWL_STYLE, savedState.m_style) ||
+        !gwsHasFullscreenState(hWnd, (HANDLE)newState))
+    {
+        return false;
+    }
+    if (!SetWindowPlacement(hWnd, &savedState.m_placement) ||
+        !gwsHasFullscreenState(hWnd, (HANDLE)newState))
+    {
+        return false;
+    }
+    if (!SetWindowPos(hWnd, NULL, 0, 0, 0, 0,
+                      SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE |
+                      SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE) ||
+        !gwsHasFullscreenState(hWnd, (HANDLE)newState))
+    {
+        return false;
+    }
+
+    gwsReleaseFullscreenState(hWnd, (HANDLE)newState);
+    return false;
+}
+
+void cWndOs::enableDrops(cWnd* window)
+{
+    if ((window != NULL) && IsWindow(window->getHandle()))
+        DragAcceptFiles(window->getHandle(), TRUE);
 }

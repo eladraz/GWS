@@ -54,6 +54,7 @@
 #include "xStl/types.h"
 #include "xStl/data/string.h"
 #include "xStl/data/array.h"
+#include "xStl/data/utf16.h"
 #include "xStl/except/trace.h"
 #include "xStl/except/exception.h"
 #include "xStl/stream/fileStream.h"
@@ -84,6 +85,43 @@ static Window g_x11PressWindow = None;
 static Time g_x11PressTime = 0;
 static int g_x11PressX = 0;
 static int g_x11PressY = 0;
+
+// Xdnd supports one active pointer drag in this connection. Keep XIDs rather
+// than cX11Window pointers here: callbacks can destroy their target window.
+struct x11DndState
+{
+    Window target;
+    Window source;
+    Window requestor;
+    uint version;
+    bool hasUriList;
+    bool positionAccepted;
+    bool transferPending;
+    bool incremental;
+    Atom uriList;
+    Atom selection;
+    Atom property;
+    Atom incr;
+    Time time;
+    uint64 due;
+    cArray<uint8> bytes;
+
+    x11DndState() : target(None), source(None), requestor(None), version(0),
+                    hasUriList(false),
+                    positionAccepted(false), transferPending(false),
+                    incremental(false), uriList(None), selection(None),
+                    property(None), incr(None), time(CurrentTime), due(0)
+    {
+    }
+};
+
+static x11DndState& x11GetDndState()
+{
+    // Like the window registry, this state can be used by late static
+    // destructors after ordinary function-local statics would be destroyed.
+    static x11DndState* state = new x11DndState();
+    return *state;
+}
 
 /////////////////////////////////////////////////////////////////////////////
 // Helpers
@@ -197,6 +235,7 @@ static bool x11SpecialKey(KeySym keysym, gchar& key)
     case XK_KP_Page_Up:    key = GWS_VK_PAGEUP;   return true;
     case XK_Page_Down:
     case XK_KP_Page_Down:  key = GWS_VK_PAGEDOWN; return true;
+    case XK_F11:           key = GWS_VK_F11;      return true;
     case XK_BackSpace:     key = GWS_VK_BACK;     return true;
     case XK_Return:
     case XK_KP_Enter:      key = GWS_VK_RETURN;   return true;
@@ -240,6 +279,579 @@ static bool x11ModifierKey(KeySym keysym, x11ModifierKind& kind, gchar& code)
     default:
         return false;
     }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+// Native Xdnd (text/uri-list only)
+
+#define X11_DND_MAX_BYTES (1024u * 1024u)
+#define X11_DND_MAX_TYPES 256L
+
+static Atom x11DndAtom(Display* display, const char* name)
+{
+    return XInternAtom(display, name, False);
+}
+
+static void x11DndSendFinished(Display* display, Window target, Window source,
+                               uint version, bool success);
+
+static void x11DndReset()
+{
+    x11DndState& state = x11GetDndState();
+    if (state.requestor != None)
+    {
+        cX11Display& d = x11GetDisplay();
+        XDeleteProperty(d.m_display, state.requestor, state.property);
+        XDestroyWindow(d.m_display, state.requestor);
+    }
+    state.target = None;
+    state.source = None;
+    state.requestor = None;
+    state.version = 0;
+    state.hasUriList = false;
+    state.positionAccepted = false;
+    state.transferPending = false;
+    state.incremental = false;
+    state.time = CurrentTime;
+    state.due = 0;
+    state.bytes.changeSize(0);
+}
+
+static void x11DndAbort()
+{
+    x11DndState& state = x11GetDndState();
+    if (state.transferPending)
+    {
+        cX11Display& d = x11GetDisplay();
+        x11DndSendFinished(d.m_display, state.target, state.source,
+                           state.version, false);
+    }
+    x11DndReset();
+}
+
+static bool x11DndSendMessage(Display* display, Window destination,
+                              Atom messageType, long d0, long d1, long d2,
+                              long d3, long d4)
+{
+    if (destination == None)
+        return false;
+    XEvent event;
+    event.xclient.type = ClientMessage;
+    event.xclient.serial = 0;
+    event.xclient.send_event = True;
+    event.xclient.display = display;
+    event.xclient.window = destination;
+    event.xclient.message_type = messageType;
+    event.xclient.format = 32;
+    event.xclient.data.l[0] = d0;
+    event.xclient.data.l[1] = d1;
+    event.xclient.data.l[2] = d2;
+    event.xclient.data.l[3] = d3;
+    event.xclient.data.l[4] = d4;
+    bool sent = XSendEvent(display, destination, False, NoEventMask, &event) != 0;
+    XFlush(display);
+    return sent;
+}
+
+static void x11DndSendStatus(Display* display, Window target, Window source,
+                             bool accepted)
+{
+    Atom status = x11DndAtom(display, "XdndStatus");
+    Atom copy = x11DndAtom(display, "XdndActionCopy");
+    x11DndSendMessage(display, source, status, (long)target,
+                      accepted ? 1 : 0, 0, 0,
+                      accepted ? (long)copy : (long)None);
+}
+
+static void x11DndSendFinished(Display* display, Window target, Window source,
+                               uint version, bool success)
+{
+    Atom finished = x11DndAtom(display, "XdndFinished");
+    Atom copy = x11DndAtom(display, "XdndActionCopy");
+    bool hasResult = version >= 5;
+    x11DndSendMessage(display, source, finished, (long)target,
+                      (hasResult && success) ? 1 : 0,
+                      (hasResult && success) ? (long)copy : (long)None, 0, 0);
+}
+
+static bool x11DndAlpha(uint8 c)
+{
+    return ((c >= 'A') && (c <= 'Z')) || ((c >= 'a') && (c <= 'z'));
+}
+
+static int x11DndHex(uint8 c)
+{
+    if ((c >= '0') && (c <= '9')) return c - '0';
+    if ((c >= 'a') && (c <= 'f')) return c - 'a' + 10;
+    if ((c >= 'A') && (c <= 'F')) return c - 'A' + 10;
+    return -1;
+}
+
+static bool x11DndUri(const uint8* uri, uint length)
+{
+    uint colon = 0;
+    while ((colon < length) && (uri[colon] != ':'))
+    {
+        uint8 c = uri[colon];
+        if (!((colon == 0) ? x11DndAlpha(c) :
+              (x11DndAlpha(c) || ((c >= '0') && (c <= '9')) ||
+               (c == '+') || (c == '-') || (c == '.'))))
+            return false;
+        colon++;
+    }
+    if ((colon == 0) || (colon >= length) || (colon + 1 == length))
+        return false;
+
+    for (uint i = colon + 1; i < length; i++)
+    {
+        uint8 c = uri[i];
+        if (c == '%')
+        {
+            if (i + 2 >= length)
+                return false;
+            int hi = x11DndHex(uri[i + 1]);
+            int lo = x11DndHex(uri[i + 2]);
+            if ((hi < 0) || (lo < 0))
+                return false;
+            uint8 decoded = (uint8)((hi << 4) | lo);
+            if ((decoded < 0x20) || (decoded == 0x7F) ||
+                ((decoded == 0xC2) && (i + 5 < length) &&
+                 (uri[i + 3] == '%') &&
+                 ((x11DndHex(uri[i + 4]) == 8) ||
+                  (x11DndHex(uri[i + 4]) == 9)) &&
+                 (x11DndHex(uri[i + 5]) >= 0)))
+                return false;
+            i += 2;
+        }
+        else if (c >= 0x80)
+        {
+            continue; // UTF-8 was validated for the complete property.
+        }
+        else if (!(x11DndAlpha(c) || ((c >= '0') && (c <= '9')) ||
+                   (c == '-') || (c == '.') || (c == '_') || (c == '~') ||
+                   (c == ':') || (c == '/') || (c == '?') || (c == '#') ||
+                   (c == '[') || (c == ']') || (c == '@') || (c == '!') ||
+                   (c == '$') || (c == '&') || (c == '\'') || (c == '(') ||
+                   (c == ')') || (c == '*') || (c == '+') || (c == ',') ||
+                   (c == ';') || (c == '=')))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* Filter URI-list comments and blank lines, then decode each URI from UTF-8. */
+static bool x11DndMakeUriList(const cArray<uint8>& bytes, cString& result)
+{
+    if (bytes.getSize() > X11_DND_MAX_BYTES)
+        return false;
+
+    bool invalidUtf8 = false;
+    cString16 validated = cString16::fromUtf8((const char*)bytes.getBuffer(),
+                                               bytes.getSize(), &invalidUtf8);
+    if (invalidUtf8)
+        return false;
+    for (uint j = 0; j < bytes.getSize(); j++)
+    {
+        if ((bytes[j] == '\r') &&
+            ((j + 1 >= bytes.getSize()) || (bytes[j + 1] != '\n')))
+            return false;
+    }
+    for (uint j = 0; j < validated.length(); j++)
+    {
+        uint32 cp = validated[j];
+        if ((cp < 0x20 && cp != '\r' && cp != '\n') ||
+            (cp >= 0x7F && cp <= 0x9F))
+            return false;
+    }
+
+    cArray<uint8> lines;
+    uint i = 0;
+    uint uriCount = 0;
+    while (i < bytes.getSize())
+    {
+        uint start = i;
+        while ((i < bytes.getSize()) && (bytes[i] != '\n'))
+            i++;
+        uint end = i;
+        if ((end > start) && (bytes[end - 1] == '\r'))
+            end--;
+        if ((end > start) && (bytes[start] != '#'))
+        {
+            if (!x11DndUri(bytes.getBuffer() + start, end - start))
+                return false;
+            for (uint j = start; j < end; j++)
+                lines.append(bytes[j]);
+            lines.append((uint8)'\n');
+            uriCount++;
+        }
+        if (i < bytes.getSize())
+            i++;
+    }
+    if (uriCount == 0)
+        return false;
+
+    cString16 decoded = cString16::fromUtf8((const char*)lines.getBuffer(),
+                                             lines.getSize());
+    cArray<character> native;
+    for (uint j = 0; j < decoded.length(); j++)
+    {
+        uint32 cp = decoded[j];
+        if ((cp >= 0xD800) && (cp <= 0xDBFF) && (j + 1 < decoded.length()))
+        {
+            uint32 low = decoded[j + 1];
+            if ((low >= 0xDC00) && (low <= 0xDFFF))
+            {
+                cp = 0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00);
+                j++;
+            }
+        }
+        if (sizeof(character) == 2)
+        {
+            if (cp > 0xFFFF)
+            {
+                cp -= 0x10000;
+                native.append((character)(0xD800 + (cp >> 10)));
+                native.append((character)(0xDC00 + (cp & 0x3FF)));
+            }
+            else
+            {
+                native.append((character)cp);
+            }
+        }
+        else
+        {
+            native.append((character)cp);
+        }
+    }
+    native.append((character)0);
+    result = cString(native.getBuffer());
+    return true;
+}
+
+static void x11DndComplete(bool gotData)
+{
+    x11DndState& state = x11GetDndState();
+    Window target = state.target;
+    Window source = state.source;
+    uint version = state.version;
+    cString uriList;
+    bool valid = gotData && x11DndMakeUriList(state.bytes, uriList);
+    x11DndReset();
+
+    bool success = false;
+    cX11Window* w = x11EventWindow(target);
+    if (valid && (w != NULL) && w->m_acceptDrops)
+    {
+        cWnd* object = w->m_object;
+        x11Guard([&] { success = object->onDrop(uriList); });
+    }
+
+    cX11Display& d = x11GetDisplay();
+    x11DndSendFinished(d.m_display, target, source, version, success);
+}
+
+/* Get a bounded property value for XdndSelection or one INCR chunk. */
+static bool x11DndReadDataProperty(Display* display, Window target,
+                                   Atom property, bool deleteProperty,
+                                   Atom& type, int& format,
+                                   unsigned long& items,
+                                   unsigned long& bytesAfter,
+                                   unsigned char*& data)
+{
+    data = NULL;
+    type = None;
+    format = 0;
+    items = 0;
+    bytesAfter = 0;
+    long units = (long)((X11_DND_MAX_BYTES + 3u) / 4u) + 1;
+    int status = XGetWindowProperty(display, target, property, 0, units,
+                                    deleteProperty ? True : False,
+                                    AnyPropertyType, &type, &format,
+                                    &items, &bytesAfter, &data);
+    return status == Success;
+}
+
+static void x11DndSelectionNotify(const XSelectionEvent& event)
+{
+    x11DndState& state = x11GetDndState();
+    if (!state.transferPending || (event.requestor != state.requestor))
+        return;
+    cX11Display& d = x11GetDisplay();
+    if ((event.selection != state.selection) || (event.target != state.uriList) ||
+        (event.time != state.time) ||
+        (XGetSelectionOwner(d.m_display, state.selection) != state.source))
+    {
+        x11DndAbort();
+        return;
+    }
+
+    if (event.property != state.property)
+    {
+        x11DndAbort();
+        return;
+    }
+
+    Atom type = None;
+    int format = 0;
+    unsigned long items = 0;
+    unsigned long after = 0;
+    unsigned char* data = NULL;
+    bool read = x11DndReadDataProperty(d.m_display, state.requestor,
+                                       state.property, false, type, format,
+                                       items, after, data);
+    if (!read)
+    {
+        x11DndComplete(false);
+        return;
+    }
+
+    if ((type == state.incr) && (format == 32) && (items == 1) &&
+        (after == 0) && (data != NULL))
+    {
+        unsigned long advertised = ((unsigned long*)data)[0];
+        XFree(data);
+        if (advertised > X11_DND_MAX_BYTES)
+        {
+            XDeleteProperty(d.m_display, state.requestor, state.property);
+            x11DndComplete(false);
+            return;
+        }
+        state.incremental = true;
+        state.bytes.changeSize(0);
+        // Deleting the INCR marker signals that the requestor is ready for
+        // the first chunk.
+        XDeleteProperty(d.m_display, state.requestor, state.property);
+        return;
+    }
+
+    bool valid = (type == state.uriList) && (format == 8) &&
+                 (after == 0) && (items <= X11_DND_MAX_BYTES);
+    if (valid)
+    {
+        for (unsigned long i = 0; i < items; i++)
+            state.bytes.append((uint8)data[i]);
+    }
+    if (data != NULL)
+        XFree(data);
+    XDeleteProperty(d.m_display, state.requestor, state.property);
+    x11DndComplete(valid);
+}
+
+static void x11DndPropertyNotify(const XPropertyEvent& event)
+{
+    x11DndState& state = x11GetDndState();
+    if (!state.transferPending || !state.incremental ||
+        (event.window != state.requestor) || (event.atom != state.property) ||
+        (event.state != PropertyNewValue))
+    {
+        return;
+    }
+
+    cX11Display& d = x11GetDisplay();
+    if (XGetSelectionOwner(d.m_display, state.selection) != state.source)
+    {
+        x11DndAbort();
+        return;
+    }
+    Atom type = None;
+    int format = 0;
+    unsigned long items = 0;
+    unsigned long after = 0;
+    unsigned char* data = NULL;
+    bool read = x11DndReadDataProperty(d.m_display, state.requestor,
+                                       state.property, true, type, format,
+                                       items, after, data);
+    if (!read || (after != 0) || (type != state.uriList) || (format != 8) ||
+        (items > X11_DND_MAX_BYTES - state.bytes.getSize()))
+    {
+        if (data != NULL)
+            XFree(data);
+        XDeleteProperty(d.m_display, state.requestor, state.property);
+        x11DndComplete(false);
+        return;
+    }
+
+    if (items == 0)
+    {
+        if (data != NULL)
+            XFree(data);
+        x11DndComplete(true);
+        return;
+    }
+    for (unsigned long i = 0; i < items; i++)
+        state.bytes.append((uint8)data[i]);
+    if (data != NULL)
+        XFree(data);
+}
+
+static bool x11DndClientMessage(const XClientMessageEvent& event)
+{
+    cX11Display& d = x11GetDisplay();
+    Atom enter = x11DndAtom(d.m_display, "XdndEnter");
+    Atom position = x11DndAtom(d.m_display, "XdndPosition");
+    Atom leave = x11DndAtom(d.m_display, "XdndLeave");
+    Atom drop = x11DndAtom(d.m_display, "XdndDrop");
+    if ((event.message_type != enter) && (event.message_type != position) &&
+        (event.message_type != leave) && (event.message_type != drop))
+    {
+        return false;
+    }
+    if (event.format != 32)
+        return true;
+
+    x11DndState& state = x11GetDndState();
+    Window source = (Window)event.data.l[0];
+    cX11Window* target = x11FindWindow(event.window);
+    if (event.message_type == enter)
+    {
+        x11DndAbort();
+        if ((target == NULL) || !target->m_acceptDrops ||
+            (source == None) || (source == event.window))
+        {
+            return true;
+        }
+
+        XWindowAttributes sourceAttributes;
+        if (!XGetWindowAttributes(d.m_display, source, &sourceAttributes))
+            return true;
+
+        uint sourceVersion = ((unsigned long)event.data.l[1] >> 24) & 0xFF;
+        if (sourceVersion < 3)
+            return true;
+
+        Atom uriList = x11DndAtom(d.m_display, "text/uri-list");
+        bool supportsUriList = false;
+        if (((unsigned long)event.data.l[1] & 1) != 0)
+        {
+            Atom typeList = x11DndAtom(d.m_display, "XdndTypeList");
+            Atom actualType = None;
+            int actualFormat = 0;
+            unsigned long count = 0;
+            unsigned long after = 0;
+            unsigned char* data = NULL;
+            int status = XGetWindowProperty(d.m_display, source, typeList,
+                                            0, X11_DND_MAX_TYPES, False,
+                                            XA_ATOM, &actualType, &actualFormat,
+                                            &count, &after, &data);
+            if ((status == Success) && (actualType == XA_ATOM) &&
+                (actualFormat == 32) && (after == 0) && (data != NULL))
+            {
+                unsigned long* atoms = (unsigned long*)data;
+                for (unsigned long i = 0; i < count; i++)
+                {
+                    if ((Atom)atoms[i] == uriList)
+                        supportsUriList = true;
+                }
+            }
+            if (data != NULL)
+                XFree(data);
+        }
+        else
+        {
+            for (int i = 2; i <= 4; i++)
+            {
+                if ((Atom)event.data.l[i] == uriList)
+                    supportsUriList = true;
+            }
+        }
+
+        state.target = event.window;
+        state.source = source;
+        state.version = (sourceVersion > 5) ? 5 : sourceVersion;
+        state.hasUriList = supportsUriList;
+        state.uriList = uriList;
+        state.selection = x11DndAtom(d.m_display, "XdndSelection");
+        state.property = x11DndAtom(d.m_display, "_GWS_XDND_DATA");
+        state.incr = x11DndAtom(d.m_display, "INCR");
+        return true;
+    }
+
+    if ((event.window != state.target) || (source != state.source) ||
+        (target == NULL) || !target->m_acceptDrops)
+    {
+        return true;
+    }
+
+    if (event.message_type == position)
+    {
+        XWindowAttributes sourceAttributes;
+        bool sourceExists = XGetWindowAttributes(d.m_display, source,
+                                                  &sourceAttributes) != 0;
+        Atom copy = x11DndAtom(d.m_display, "XdndActionCopy");
+        bool accepted = sourceExists && state.hasUriList &&
+                        ((Atom)event.data.l[4] == copy);
+        state.positionAccepted = accepted;
+        state.time = (Time)event.data.l[3];
+        x11DndSendStatus(d.m_display, state.target, state.source, accepted);
+        return true;
+    }
+
+    if (event.message_type == leave)
+    {
+        if (!state.transferPending)
+            x11DndReset();
+        return true;
+    }
+
+    // XdndDrop is accepted only after a matching Position was answered with
+    // XdndStatus(copy). The source and target are checked above.
+    if (!state.positionAccepted || !state.hasUriList || state.transferPending)
+    {
+        x11DndSendFinished(d.m_display, state.target, state.source,
+                           state.version, false);
+        x11DndReset();
+        return true;
+    }
+
+    if (XGetSelectionOwner(d.m_display, state.selection) != state.source)
+    {
+        x11DndAbort();
+        return true;
+    }
+    state.requestor = XCreateSimpleWindow(d.m_display, d.m_root,
+                                          -1, -1, 1, 1, 0, 0, 0);
+    if (state.requestor == None)
+    {
+        x11DndAbort();
+        return true;
+    }
+    XSelectInput(d.m_display, state.requestor, PropertyChangeMask);
+    state.transferPending = true;
+    state.incremental = false;
+    state.time = (Time)event.data.l[2];
+    state.due = cGwsLibrary::nowMs() + 10000;
+    state.bytes.changeSize(0);
+    XDeleteProperty(d.m_display, state.requestor, state.property);
+    XConvertSelection(d.m_display, state.selection, state.uriList,
+                      state.property, state.requestor, state.time);
+    XFlush(d.m_display);
+    return true;
+}
+
+static bool x11DndNextDue(uint64& due)
+{
+    x11DndState& state = x11GetDndState();
+    if (!state.transferPending)
+        return false;
+    due = state.due;
+    return true;
+}
+
+static uint32 x11DndTick()
+{
+    uint64 due = 0;
+    if (!x11DndNextDue(due) || (due > cGwsLibrary::nowMs()))
+        return 0;
+    x11DndAbort();
+    return 1;
+}
+
+void x11CancelDropForWindow(Window window)
+{
+    if (x11GetDndState().target == window)
+        x11DndAbort();
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -467,13 +1079,27 @@ static void x11KeyEvent(XKeyEvent& event, bool pressed)
 /* The WM_DELETE_WINDOW of a top-level window: the user closed it */
 static void x11ClientMessage(const XClientMessageEvent& event)
 {
+    if (x11DndClientMessage(event))
+        return;
+
     cX11Display& d = x11GetDisplay();
     if ((event.message_type != d.m_wmProtocols) ||
         ((Atom)event.data.l[0] != d.m_wmDeleteWindow))
     {
         return;
     }
-    x11WindowClosed(x11FindWindow(event.window));
+
+    cX11Window* window = x11EventWindow(event.window);
+    if (window == NULL)
+        return;
+    cWnd* object = window->m_object;
+    x11Guard([=] { object->onCloseRequest(); });
+
+    // onCloseRequest may close or delete its cWnd. Resolve the XID again
+    // before continuing the native close path.
+    cX11Window* current = x11EventWindow(event.window);
+    if ((current != NULL) && (current->m_object == object))
+        x11WindowClosed(current);
 }
 
 /*
@@ -591,6 +1217,14 @@ static void x11DispatchEvent(XEvent& event, bool repeat)
 
     case ClientMessage:
         x11ClientMessage(event.xclient);
+        break;
+
+    case SelectionNotify:
+        x11DndSelectionNotify(event.xselection);
+        break;
+
+    case PropertyNotify:
+        x11DndPropertyNotify(event.xproperty);
         break;
 
     default:
@@ -833,6 +1467,12 @@ static bool x11NextTimerDue(uint64& due)
             due = timers[i].m_due;
         any = true;
     }
+    uint64 dndDue = 0;
+    if (x11DndNextDue(dndDue) && (!any || (dndDue < due)))
+    {
+        due = dndDue;
+        any = true;
+    }
     return any;
 }
 
@@ -924,6 +1564,7 @@ static uint32 x11PumpOnce(Display* display)
     if (g_x11Quit)
         return handled;
     x11ClipboardTick();
+    handled += x11DndTick();
     handled += x11ProcessWakeUp();
     handled += x11DispatchTimers();
     if (g_x11Quit)

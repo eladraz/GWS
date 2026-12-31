@@ -53,6 +53,7 @@
 #include "xStl/os/mutex.h"
 
 #include "GWS/wnd.h"
+#include "GWS/wndOs.h"
 #include "GWS/dc.h"
 #include "GWS/application.h"
 #include "GWS/WindowsOS/HashWindowFunc.h"
@@ -121,6 +122,32 @@ LRESULT CALLBACK wndos_GWSWndProc(HWND hWnd,
     if (mWnd != NULL)
     {
         GWSWindowsDispatch(mWnd, message, wParam, lParam);
+    }
+
+    /* Let the window choose/promote the application's main window before
+     * destroying it. Use the backend's managed path, not DefWindowProc's
+     * direct destruction, so callbacks and OS resources are cleaned up. */
+    if ((message == WM_CLOSE) && (mWnd != NULL))
+    {
+        mWnd->onCloseRequest();
+
+        // The callback may already have closed/deleted the object. Only use
+        // the pointer again if this handle is still registered to that object.
+        cWnd* registeredWindow = NULL;
+        {
+            cLock lockWindowList(gwsWindowsOsWindowListLock);
+            if (gwsWindowsOsWindowList.hasKey(hWnd) &&
+                (gwsWindowsOsWindowList[hWnd] == mWnd))
+            {
+                registeredWindow = mWnd;
+            }
+        }
+
+        if ((registeredWindow != NULL) && IsWindow(hWnd))
+            cWndOs::destroyWindow(registeredWindow);
+
+        // WM_CLOSE was handled here, including the already-destroyed case.
+        return 0;
     }
 
     /* Test whether the application should terminated */

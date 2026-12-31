@@ -133,6 +133,8 @@ public:
     bool m_isDesktop;
     // true for windows which are direct children of the root window
     bool m_isTopLevel;
+    /** @brief True after cWndOs::enableDrops() registers this Xdnd target. */
+    bool m_acceptDrops;
     // The window caption
     cString m_name;
     // The background color and whether it should be painted
@@ -391,6 +393,12 @@ void x11WindowConfigured(cX11Window* window);
  * Implemented in x11_wnd.cpp.
  */
 void x11WindowClosed(cX11Window* window);
+
+/**
+ * @brief Cancel an in-flight native drop before destroying its target.
+ * @param window X identifier of the closing window.
+ */
+void x11CancelDropForWindow(Window window);
 
 /*
  * True while the pointer is grabbed (cWndOs::setCapture). Implemented in

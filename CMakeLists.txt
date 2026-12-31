@@ -218,7 +218,7 @@ elseif(GWS_BACKEND STREQUAL "Win32")
 		Source/GWS/WindowsOS/w_pixmap.cpp
 		Source/GWS/WindowsOS/wnd_os.cpp
 	)
-	set(GWS_PLATFORM_LIBS user32 gdi32 comctl32)
+	set(GWS_PLATFORM_LIBS user32 gdi32 comctl32 shell32)
 else()
 	# X11: find_package(X11) searches the standard prefixes. On macOS, Homebrew's libX11
 	# lives under /opt/homebrew (Apple Silicon) or /usr/local (Intel), which it does not search
