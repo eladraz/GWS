@@ -168,6 +168,25 @@ public:
     bool toggleFullscreen();
 
     /**
+     * @brief Show the native print dialog and print the visible client area.
+     * @details Windows and macOS only. Nothing is printed on cancellation.
+     * @return True if the area was printed; false on cancellation, failure or
+     *    a backend without a print dialog.
+     */
+    bool print();
+
+    /**
+     * @brief Ask the user for a file path with the native save dialog.
+     * @details Windows and macOS only. The dialog confirms overwriting an
+     *    existing file. No file is created.
+     * @param path Holds the suggested file name; receives the chosen path.
+     *    Unchanged when the call returns false.
+     * @return True if a path was chosen; false on cancellation, failure or a
+     *    backend without a save dialog.
+     */
+    bool saveFileDialog(cString& path);
+
+    /**
      * @brief Register the current native window to receive onDrop() callbacks.
      * @details Call after creation. A call without a native handle has no effect.
      *    Windows accepts shell file drops, including Internet shortcuts.

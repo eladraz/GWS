@@ -135,6 +135,21 @@ public:
     static bool toggleFullscreen(cWnd* window);
 
     /**
+     * @brief Print the visible client area through the native print dialog.
+     * @param window Live window owned by the caller.
+     * @return True if the area was printed.
+     */
+    static bool print(H_WND window);
+
+    /**
+     * @brief Ask for a file path with the native save dialog.
+     * @param window Live window which owns the dialog.
+     * @param path Suggested file name; receives the chosen path on success.
+     * @return True if a path was chosen.
+     */
+    static bool saveFileDialog(H_WND window, cString& path);
+
+    /**
      * @brief Register a window as a native drop target.
      * @param window Live window that will receive cWnd::onDrop() callbacks.
      */

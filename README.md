@@ -40,6 +40,13 @@ Right mouse button
 Override `cWnd::onRButtonDown(flags, point)` to open a context menu. The point
 uses the same coordinates as a left click.
 
+Printing and saving
+-------------------
+On Win32 and Cocoa, `cWnd::print()` opens the print dialog for the visible
+client area. `cWnd::saveFileDialog(path)` takes a suggested file name and
+returns the chosen path after overwrite confirmation; it does not create the
+file. Both return false on cancellation, and always on X11.
+
 Setting Up Environment
 ======================
 ```

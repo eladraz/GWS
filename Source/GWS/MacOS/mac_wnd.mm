@@ -1430,6 +1430,56 @@ bool cWndOs::toggleFullscreen(cWnd* window)
     return true;
 }
 
+bool cWndOs::print(H_WND window)
+{
+    if ((window == NULL) || window->m_isDestroyed || (window->m_view == nil))
+        return false;
+
+    @autoreleasepool
+    {
+        NSPrintInfo* info = [[NSPrintInfo sharedPrintInfo] copy];
+        info.horizontalPagination = NSPrintingPaginationModeFit;
+        info.verticalPagination = NSPrintingPaginationModeFit;
+        NSPrintOperation* operation = [NSPrintOperation printOperationWithView:window->m_view
+                                                                     printInfo:info];
+        operation.showsPrintPanel = YES;
+        return [operation runOperation] ? true : false;
+    }
+}
+
+bool cWndOs::saveFileDialog(H_WND window, cString& path)
+{
+    if ((window == NULL) || window->m_isDestroyed || (window->m_view == nil))
+        return false;
+
+    @autoreleasepool
+    {
+        NSSavePanel* panel = [NSSavePanel savePanel];
+        panel.nameFieldStringValue = macToNSString(path);
+        if ([panel runModal] != NSModalResponseOK)
+            return false;
+        NSString* filename = panel.URL.path;
+        if ([filename length] == 0)
+            return false;
+
+        NSStringEncoding encoding = NSUTF8StringEncoding;
+        if (sizeof(character) == 4)
+            encoding = NSUTF32LittleEndianStringEncoding;
+        else if (sizeof(character) == 2)
+            encoding = NSUTF16LittleEndianStringEncoding;
+        NSData* bytes = [filename dataUsingEncoding:encoding];
+        if ((bytes == nil) || ([bytes length] > 65536))
+            return false;
+
+        uint length = (uint)([bytes length] / sizeof(character));
+        cArray<character> buffer(length + 1);
+        [bytes getBytes:buffer.getBuffer() length:[bytes length]];
+        buffer[length] = 0;
+        path = cString(buffer.getBuffer());
+        return true;
+    }
+}
+
 void cWndOs::enableDrops(cWnd* window)
 {
     if (window == NULL)

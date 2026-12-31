@@ -175,6 +175,16 @@ bool cWnd::toggleFullscreen()
     return hHandle != H_WND_NULL && cWndOs::toggleFullscreen(this);
 }
 
+bool cWnd::print()
+{
+    return hHandle != H_WND_NULL && cWndOs::print(hHandle);
+}
+
+bool cWnd::saveFileDialog(cString& path)
+{
+    return hHandle != H_WND_NULL && cWndOs::saveFileDialog(hHandle, path);
+}
+
 void cWnd::enableDrops()
 {
     if (hHandle != H_WND_NULL) cWndOs::enableDrops(this);

@@ -860,6 +860,17 @@ bool cWndOs::toggleFullscreen(cWnd* window)
     return sent;
 }
 
+// Xlib does not provide a native print or save dialog.
+bool cWndOs::print(H_WND)
+{
+    return false;
+}
+
+bool cWndOs::saveFileDialog(H_WND, cString&)
+{
+    return false;
+}
+
 void cWndOs::enableDrops(cWnd* window)
 {
     if (window == NULL)

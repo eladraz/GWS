@@ -63,6 +63,11 @@
 #include <windef.h>
 #include <winuser.h>
 #include <shellapi.h>
+#include <commdlg.h>
+
+#ifdef _MSC_VER
+#pragma comment(lib, "comdlg32.lib")
+#endif
 
 /* State saved while a window is in fullscreen mode. */
 struct cWindowsFullscreenState
@@ -640,6 +645,103 @@ bool cWndOs::toggleFullscreen(cWnd* window)
 
     gwsReleaseFullscreenState(hWnd, (HANDLE)newState);
     return false;
+}
+
+bool cWndOs::saveFileDialog(H_WND window, cString& path)
+{
+    if (!IsWindow(window))
+        return false;
+
+    wchar_t filename[32768] = {};
+    if (path.length() >= sizeof(filename) / sizeof(filename[0]))
+        return false;
+    for (uint i = 0; i < path.length(); ++i)
+        filename[i] = path[i];
+
+    OPENFILENAMEW dialog = {};
+    dialog.lStructSize = sizeof(dialog);
+    dialog.hwndOwner = window;
+    dialog.lpstrFile = filename;
+    dialog.nMaxFile = sizeof(filename) / sizeof(filename[0]);
+    dialog.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+    if (!GetSaveFileNameW(&dialog))
+        return false;
+    path = cString(filename);
+    return true;
+}
+
+bool cWndOs::print(H_WND window)
+{
+    RECT bounds;
+    if (!GetClientRect(window, &bounds) || (bounds.right <= 0) || (bounds.bottom <= 0))
+        return false;
+
+    PRINTDLGW dialog = {};
+    dialog.lStructSize = sizeof(dialog);
+    dialog.hwndOwner = window;
+    dialog.Flags = PD_RETURNDC | PD_NOSELECTION | PD_NOPAGENUMS | PD_USEDEVMODECOPIESANDCOLLATE;
+    bool accepted = PrintDlgW(&dialog) != 0;
+    if (dialog.hDevMode != NULL)
+        GlobalFree(dialog.hDevMode);
+    if (dialog.hDevNames != NULL)
+        GlobalFree(dialog.hDevNames);
+    if (!accepted || (dialog.hDC == NULL))
+        return false;
+
+    // Capture the client area into a bitmap and stretch it over one page
+    HDC printer = dialog.hDC;
+    HDC source = GetDC(window);
+    const int width = bounds.right;
+    const int height = bounds.bottom;
+    HDC capture = (source != NULL) ? CreateCompatibleDC(source) : NULL;
+    HBITMAP image = (capture != NULL) ? CreateCompatibleBitmap(source, width, height) : NULL;
+    HGDIOBJ old = (image != NULL) ? SelectObject(capture, image) : NULL;
+    bool success = false;
+    if ((old != NULL) && BitBlt(capture, 0, 0, width, height, source, 0, 0, SRCCOPY))
+    {
+        SelectObject(capture, old);
+        old = NULL;
+        BITMAPINFO format = {};
+        format.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        format.bmiHeader.biWidth = width;
+        format.bmiHeader.biHeight = -height;
+        format.bmiHeader.biPlanes = 1;
+        format.bmiHeader.biBitCount = 32;
+        cArray<uint32> pixels((uint)width * height);
+        if (GetDIBits(capture, image, 0, height, pixels.getBuffer(), &format, DIB_RGB_COLORS) == height)
+        {
+            DOCINFOW job = {};
+            job.cbSize = sizeof(job);
+            job.lpszDocName = L"GWS window";
+            if (StartDocW(printer, &job) > 0)
+            {
+                int pageWidth = GetDeviceCaps(printer, HORZRES);
+                int pageHeight = GetDeviceCaps(printer, VERTRES);
+                double scale = (double)pageWidth / width;
+                if (height * scale > pageHeight)
+                    scale = (double)pageHeight / height;
+                success = (StartPage(printer) > 0) &&
+                    (StretchDIBits(printer, 0, 0, (int)(width * scale), (int)(height * scale),
+                                   0, 0, width, height, pixels.getBuffer(), &format,
+                                   DIB_RGB_COLORS, SRCCOPY) > 0) &&
+                    (EndPage(printer) > 0);
+                if (success)
+                    success = EndDoc(printer) > 0;
+                else
+                    AbortDoc(printer);
+            }
+        }
+    }
+    if (old != NULL)
+        SelectObject(capture, old);
+    if (image != NULL)
+        DeleteObject(image);
+    if (capture != NULL)
+        DeleteDC(capture);
+    if (source != NULL)
+        ReleaseDC(window, source);
+    DeleteDC(printer);
+    return success;
 }
 
 void cWndOs::enableDrops(cWnd* window)
