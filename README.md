@@ -5,7 +5,7 @@
 GWS
 ===
 GWS is a small cross-platform C++ GUI toolkit: windows, buttons, edit boxes, list boxes, scroll bars, viewports,
-text and picture controls, drawn by a replaceable skin (the bundled one is a black-and-white "Motif" style).
+text and picture controls, drawn by a replaceable skin. Applications can choose Motif or ModernStyle.
 Applications derive from `cApplication` and never touch the native window system directly.
 
 GWS is built on two libraries of the same author, checked out next to it:
@@ -142,7 +142,7 @@ Without `xvfb-run`, set `DISPLAY` to a running X server.
 | Example      | Shows                                                                  |
 |--------------|------------------------------------------------------------------------|
 | HelloWorld   | A window with text, a button, an edit box and a picture                |
-| Notepad      | A multi-line edit box with scroll bars, loads `notepad.txt`            |
+| Notepad      | Two resizable editors, a session-only scratch pad and a status bar     |
 | GWSTest      | Edit box, button, list box, scroll bar, text and picture controls      |
 | TestViewport | A scrolling viewport with polygons                                     |
 | Console      | A skinned, draggable window with a picture background and exit button  |
@@ -194,6 +194,28 @@ cMyApp theApp;
 ```
 
 See `Examples/Notepad` and `Examples/GWSTest` for complete programs.
+
+ModernStyle
+-----------
+Include `GWS/ModernStyle/style.h` and `GWS/ModernStyle/modernSkin.h`. In
+`createSkin()`, call `cModernStyle::configure(dark, dpi)` before constructing
+`cModernSkin`. The palette is shared by the UI thread. Use 96 for unscaled
+coordinates. ModernStyle supplies button and edit frames and reuses Motif
+implementations for the other traditional controls.
+
+* `cTabStrip` paints visible items and reports gestures. The application owns
+  its documents. Call `recordDragMove` after applying a live move so release
+  does not repeat it. `cTabView` associates tabs with borrowed child windows;
+  override `onActiveViewChanged` to switch which child is shown.
+* `cToolBar` lays out actions around a field. It can draw inside an existing
+  window or own a child window. `cIconButton` and `cToolTip` share its styling.
+* `cSearchBox` handles text, selection and suggestions. `cPopupMenu` draws
+  and navigates application-owned rows, including submenu indicators. The
+  application supplies child rows and handles commands. `cDialog` draws alert,
+  confirmation and prompt overlays and handles prompt editing.
+* `cSplitView` lays out two borrowed panes. `cStatusBar`, `cProgressBar` and
+  `cToast` show status, progress and temporary actions. Notepad demonstrates
+  resizing two independently scrollable editors above a status bar.
 
 License
 =======

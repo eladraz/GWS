@@ -142,6 +142,13 @@ list(APPEND GWS_LIB_FILES
 	Source/GWS/skinEdgeDiag.cpp
 	Source/GWS/skinFrame.cpp
 	Source/GWS/skinPainter.cpp
+	Source/GWS/ModernStyle/modernSkin.cpp
+	Source/GWS/tabStrip.cpp
+	Source/GWS/toolBar.cpp
+	Source/GWS/popupMenu.cpp
+	Source/GWS/searchBox.cpp
+	Source/GWS/statusBar.cpp
+	Source/GWS/splitView.cpp
 	Source/GWS/view.cpp
 	Source/GWS/wnd.cpp
 )

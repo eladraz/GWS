@@ -91,13 +91,13 @@ public:
      */
     virtual ~cSkin();
 
-    /*
-     * Downcast values. For avoid confusion, here is the table of all skins
-     */
+    /** @brief Stable identifiers returned by each skin's getSkinValue(). */
     enum
     {
         // The MotifStyle directory and code. (C) Elad raz
         MotifSkin = 0,
+        /** @brief The rounded, palette-driven modern skin. */
+        ModernSkin = 1,
     };
 
     // Functions

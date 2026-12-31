@@ -41,12 +41,13 @@
 #include "GWS/application.h"
 #include "GWS/wnd.h"
 #include "GWS/editbox.h"
-#include "GWS/mainwnd.h"
 #include "GWS/skin.h"
 #include "GWS/dc.h"
+#include "GWS/splitView.h"
+#include "GWS/statusBar.h"
 
-// The skin to be used.
-#include "GWS/MotifStyle/skin.h"
+#include "GWS/ModernStyle/modernSkin.h"
+#include "GWS/ModernStyle/style.h"
 // My application include files
 #include "notepad.h"
 
@@ -54,8 +55,8 @@
  * notepad.cpp
  *
  * The notepad application. The text of the file "notepad.txt" (next to the
- * executable) is shown inside an edit-box. When the file is missing,
- * a built-in welcome text is shown instead.
+ * executable) is shown beside an independent, session-only scratch editor.
+ * When the file is missing, a built-in welcome text is shown instead.
  *
  * Author: Elad Raz <e@eladraz.com>
  */
@@ -70,8 +71,10 @@ cNotepadApp theapp;
  * The properties for the notepad window.
  */
 static const character NOTEPAD_TITLE[] = XSTL_STRING("Notepad");
-static const guint NOTEPAD_WIDTH  = 700;
+static const guint NOTEPAD_WIDTH  = 940;
 static const guint NOTEPAD_HEIGHT = 550;
+static const guint NOTEPAD_STATUS_HEIGHT = 28;
+static const guint NOTEPAD_PADDING = 8;
 
 // The file to be shown, next to the executable
 static const character NOTEPAD_FILE[] = XSTL_STRING("notepad.txt");
@@ -88,15 +91,104 @@ static const character NOTEPAD_WELCOME[] = XSTL_STRING(
     "the program. Edit that file and start the example again to see the\n"
     "changes.\n");
 
-cNotepadApp::cNotepadApp() :
-    m_editBox(NULL),
-    m_font(18, true, false, "Courier New")
+static const character NOTEPAD_SCRATCH[] = XSTL_STRING(
+    "Scratch pad\n"
+    "-----------\n"
+    "Keep notes here while\n"
+    "editing notepad.txt.\n"
+    "\n"
+    "Notes are not saved.\n");
+
+/*
+ * Main-window sizing for the editor split and status strip.
+ */
+class cNotepadMainWindow : public cWnd
 {
+public:
+    cNotepadMainWindow() : m_splitView(NULL), m_statusBar(NULL) {}
+
+    void setLayoutChildren(cWnd* splitView, cWnd* statusBar)
+    {
+        m_splitView = splitView;
+        m_statusBar = statusBar;
+    }
+
+    void layoutChildren()
+    {
+        if (m_splitView == NULL || m_statusBar == NULL)
+            return;
+
+        const cModernStyle& style = cModernStyle::current();
+        const cRect client = getClientRect();
+        const gint padding = style.px(NOTEPAD_PADDING);
+        const gint statusHeight = style.px(NOTEPAD_STATUS_HEIGHT);
+        const gint left = client.getUpperLeftX() + padding;
+        const gint top = client.getUpperLeftY() + padding;
+
+        gint right = client.getBottomRightX() - padding;
+        if (right < left) right = left;
+        gint statusBottom = client.getBottomRightY() - padding;
+        if (statusBottom < top) statusBottom = top;
+        gint statusTop = statusBottom - statusHeight;
+        if (statusTop < top) statusTop = top;
+        const gint statusAreaHeight = statusBottom > statusTop ? statusBottom - statusTop : 0;
+        gint splitBottom = statusTop - padding;
+        if (splitBottom < top) splitBottom = top;
+
+        m_splitView->setWindowRect(cRect(left, top, right, splitBottom));
+        m_statusBar->setWindowRect(cRect(left, statusTop, right,
+                                         statusTop + statusAreaHeight));
+    }
+
+    virtual void onSize(guint width, guint height)
+    {
+        cWnd::onSize(width, height);
+        layoutChildren();
+    }
+
+    virtual void onDestroy()
+    {
+        m_splitView = NULL;
+        m_statusBar = NULL;
+        cWnd::onDestroy();
+    }
+
+private:
+    cWnd* m_splitView;
+    cWnd* m_statusBar;
+};
+
+cNotepadApp::cNotepadApp() :
+    m_splitView(NULL),
+    m_editBox(NULL),
+    m_scratchEdit(NULL),
+    m_statusBar(NULL),
+    m_font(14, false, false, XSTL_STRING("Courier New"))
+{
+}
+
+cNotepadApp::~cNotepadApp()
+{
+    cNotepadMainWindow* mainWnd =
+        static_cast<cNotepadMainWindow*>(m_mainWindow.getPointer());
+    if (mainWnd != NULL)
+        mainWnd->setLayoutChildren(NULL, NULL);
+
+    cSplitView* splitView = static_cast<cSplitView*>(m_splitView.getPointer());
+    if (splitView != NULL && splitView->getHandle() != H_WND_NULL)
+        splitView->setPanes(NULL, NULL);
+
+    // Release child windows before the main window, while their parent is valid.
+    m_statusBar = cSmartPtr<cWnd>();
+    m_scratchEdit = cSmartPtr<cWnd>();
+    m_editBox = cSmartPtr<cWnd>();
+    m_splitView = cSmartPtr<cWnd>();
 }
 
 void cNotepadApp::createSkin()
 {
-    m_skin = cSmartPtr<cSkin>((cSkin*)(new cMotifSkin()));
+    cModernStyle::configure(false);
+    m_skin = cSmartPtr<cSkin>((cSkin*)(new cModernSkin()));
 }
 
 bool cNotepadApp::initInstance()
@@ -104,27 +196,40 @@ bool cNotepadApp::initInstance()
     ASSERT(m_skin.getPointer() != NULL);
 
     /* Create main window */
-    cMainWindow* mainWnd = m_skin->createMainWindow();
+    cNotepadMainWindow* mainWnd = new cNotepadMainWindow();
     m_mainWindow = cSmartPtr<cWnd>(mainWnd);
-    mainWnd->create(m_display,     // The display to be use
-                    NULL,          // There isn't any parent
-                    m_skin,
+    mainWnd->create(m_display,
+                    NULL,
                     NOTEPAD_TITLE,
-                    cWnd::getCenterLocation(m_display, NOTEPAD_WIDTH, NOTEPAD_HEIGHT));
+                    cWnd::getCenterLocation(m_display, NOTEPAD_WIDTH, NOTEPAD_HEIGHT),
+                    cModernStyle::current().background,
+                    cWnd::GWS_WNDFLAGS_APPLICATION |
+                    cWnd::GWS_WNDFLAGS_WINDOW_BORDER |
+                    cWnd::GWS_WNDFLAGS_USEBACKGROUND |
+                    cWnd::GWS_WNDFLAGS_BACK_PAINT);
 
-    /* Create the edit box */
-    // The edit box will take all the client rectangle without the
-    // 5,5 leftovers edge.
-    cRect editboxRect = m_mainWindow->getClientRect();
-    editboxRect = cRect(editboxRect.getUpperLeft() + cPoint(5,5),
-                        editboxRect.getBottomRight() - cPoint(5,5));
+    const cRect mainClient = m_mainWindow->getClientRect();
+    const cRect initialRect(0, 0, static_cast<gint>(mainClient.getWidth()),
+                            static_cast<gint>(mainClient.getHeight()));
+
+    /* Create the live-resizable document and scratch panes. */
+    cSplitView* splitView = new cSplitView();
+    m_splitView = cSmartPtr<cWnd>(splitView);
+    splitView->create(m_display, m_mainWindow, initialRect, cSplitView::Vertical);
+    splitView->setMinimumSizes(420, 180);
+    splitView->setRatio(720);
+    splitView->setDividerSize(6);
+
+    const cRect paneRect(0, 0,
+                         static_cast<gint>(splitView->getClientRect().getWidth()),
+                         static_cast<gint>(splitView->getClientRect().getHeight()));
 
     cEdit* editBox = m_skin->createNewEditbox();
     m_editBox = cSmartPtr<cWnd>(editBox);
     editBox->create(m_display,    // Display
-                    m_mainWindow, // Parent
+                    splitView,    // Parent
                     m_skin,       // Skin
-                    editboxRect,  // Rectangle
+                    paneRect,     // Rectangle
                     // Window flags
                     cWnd::GWS_WNDFLAGS_CHILD |
                     cWnd::GWS_WNDFLAGS_WINDOW_BORDER |
@@ -139,6 +244,30 @@ bool cNotepadApp::initInstance()
     editBox->setFont(m_font);
 
     loadFile(NOTEPAD_FILE, editBox);
+
+    cEdit* scratchEdit = m_skin->createNewEditbox();
+    m_scratchEdit = cSmartPtr<cWnd>(scratchEdit);
+    scratchEdit->create(m_display, splitView, m_skin, paneRect,
+                        cWnd::GWS_WNDFLAGS_CHILD |
+                        cWnd::GWS_WNDFLAGS_WINDOW_BORDER |
+                        cWnd::GWS_WNDFLAGS_USEBACKGROUND |
+                        cWnd::GWS_WNDFLAGS_BACK_PAINT,
+                        cView::HorizontalScroller | cView::AutomaticHorizontalScroller |
+                        cView::VerticalScroller   | cView::AutomaticVerticalScroller,
+                        cEdit::EditBoxMultiline);
+    scratchEdit->setFont(m_font);
+    scratchEdit->setText(cString(NOTEPAD_SCRATCH));
+
+    cStatusBar* statusBar = new cStatusBar();
+    m_statusBar = cSmartPtr<cWnd>(statusBar);
+    statusBar->create(m_display, m_mainWindow, initialRect);
+    statusBar->addSection(XSTL_STRING("Document: notepad.txt"), 250);
+    statusBar->addSection(XSTL_STRING("Scratch pad: session only"));
+
+    splitView->setPanes(editBox, scratchEdit);
+    mainWnd->setLayoutChildren(splitView, statusBar);
+    mainWnd->layoutChildren();
+    editBox->setFocus();
 
     return true;
 }

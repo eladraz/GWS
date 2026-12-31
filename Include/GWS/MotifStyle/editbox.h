@@ -233,6 +233,12 @@ protected:
     // The number of pixels for the left intend
     uint m_leftIntend;
 
+    /// Vertical margin for multiline text, in device pixels. Motif has no margin.
+    uint m_multilineMargin = 0;
+
+    /// @return The inset shared by painting, hit testing and caret positioning.
+    gint topInset() const { return m_isMultiline ? (gint)m_multilineMargin : 0; }
+
     // A string that describes a single tab character
     cString m_tab;
 

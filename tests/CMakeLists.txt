@@ -151,6 +151,9 @@ set(GWS_TEST_SOURCES
 	test_realClock.cpp
 	test_surfaceSnapshot.cpp
 	test_scriptCommands.cpp
+	test_modernTabs.cpp
+	test_modernSearchBox.cpp
+	test_modernPopupToolbar.cpp
 	test_motifMetrics.cpp
 	test_motifPaintApi.cpp
 	test_motifPaintBars.cpp

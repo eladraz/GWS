@@ -35,8 +35,8 @@
 /*
  * notepad.h
  *
- * Header of the notepad application. The notepad is a simple application
- * containing one main-window, editbox, simple menu and scrolling.
+ * Header of the notepad application. The notepad shows a file editor beside
+ * a scratch pane in a resizable split view.
  *
  * Author: Elad Raz <e@eladraz.com>
  */
@@ -61,6 +61,7 @@ public:
      * Constructor. Init the application.
      */
     cNotepadApp();
+    virtual ~cNotepadApp();
 
     // Virtual functions
 
@@ -75,8 +76,8 @@ public:
      * an instance. The programmer should overload this function and init
      * the application.
      *
-     * The function create a simple main-window application which contains
-     * menu and edit-box.
+     * The function creates a main-window application with a file editor,
+     * resizable scratch pane and status bar.
      *
      * Returns 'true'  if the application succeeded with the initialize and message
      *                 loop should be created.
@@ -98,10 +99,13 @@ protected:
 
 
 private:
-    // The edit box component.
+    // The split view and its caller-owned child controls.
+    cSmartPtr<cWnd> m_splitView;
     cSmartPtr<cWnd> m_editBox;
+    cSmartPtr<cWnd> m_scratchEdit;
+    cSmartPtr<cWnd> m_statusBar;
 
-    // The font of the edit box
+    // Shared font for the document and scratch editors.
     cFont m_font;
 };
 

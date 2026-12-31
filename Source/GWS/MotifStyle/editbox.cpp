@@ -129,15 +129,15 @@ void cMotifEdit::onPaint(cDC &dc)
     // The line height is zero until the font is set up.
     if ((m_isMultiline) && (m_ht != 0))
     {
-        startLine = getScrollY() / m_ht;
-        endLine   = startLine + (getClientRect().getHeight() / m_ht) + 1;
-        if (getScrollY() < 0) startLine = 0;
+        const gint scroll = getScrollY() - topInset();
+        if (scroll > 0) startLine = scroll / m_ht;
+        endLine = startLine + (getClientRect().getHeight() / m_ht) + 2;
         if (startLine    > m_inputText.getSize()) startLine = m_inputText.getSize() - 1;
         if (endLine      > m_inputText.getSize()) endLine   = m_inputText.getSize();
     }
 
     // The start drawing position
-    uint y = startLine * m_ht;
+    uint y = topInset() + startLine * m_ht;
 
     // Set up drawing
     dc.setFont(m_font);
@@ -280,7 +280,7 @@ const cRect cMotifEdit::getUpdate(uint textCaretPositionX,
     uint    dx(t_min(length, textCaretPositionX));
 
     // The first update position. Line number * Line height.
-    gint y = m_ht * dy;
+    gint y = topInset() + m_ht * dy;
 
     // Gets the position of the start of the line update...
     uint left = dx;
@@ -318,7 +318,7 @@ const cPoint cMotifEdit::getCaret(uint textCaretPositionX,
     cDC  dc = getDC();
 
     // Get the y position of the caret
-    guint y = m_ht * dy; // dc.getTextAscent(m_font)
+    guint y = topInset() + m_ht * dy;
 
     // Get the x position of the caret
     const cString& print = fixUpTab(m_inputText[dy].left(dx), m_tab);
@@ -337,7 +337,7 @@ void cMotifEdit::getCaretLocation(const cPoint& pt,
     outCaretY = 0;
     if ((m_isMultiline) && (m_ht != 0))
     {
-        outCaretY = pt.getY() / m_ht;
+        if (pt.getY() > topInset()) outCaretY = (pt.getY() - topInset()) / m_ht;
     }
 
     if (outCaretY >= m_inputText.getSize())
@@ -454,5 +454,5 @@ const cString cMotifEdit::fixUpTab(const cString& org, const cString& tab)
 
 void cMotifEdit::updateViewport()
 {
-    changeViewportSize(m_viewportWidth, m_numberOfLines * m_ht);
+    changeViewportSize(m_viewportWidth, m_numberOfLines * m_ht + 2 * topInset());
 }

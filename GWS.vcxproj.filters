@@ -14,6 +14,9 @@
     <Filter Include="Source Files\GWS\MotifStyle">
       <UniqueIdentifier>{D2DDD7B1-CF50-4808-84D4-A9EF9D2E6C7B}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Source Files\GWS\ModernStyle">
+      <UniqueIdentifier>{C7B9500D-ECF1-4D40-A260-945A8699B5C6}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Source Files\GWS\ControlsImpl">
       <UniqueIdentifier>{B5DDC88E-FAE1-4C6E-8555-BBCDBCF071D6}</UniqueIdentifier>
     </Filter>
@@ -29,6 +32,9 @@
     </Filter>
     <Filter Include="Header Files\GWS\MotifStyle">
       <UniqueIdentifier>{A621357C-7FE3-4736-B748-1A494EF74E70}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\GWS\ModernStyle">
+      <UniqueIdentifier>{9AEB73EE-F870-4AA5-9345-19DF7D007CB3}</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\GWS\ControlsImpl">
       <UniqueIdentifier>{B507D99B-D09B-431D-B5AF-1ED917679549}</UniqueIdentifier>
@@ -258,6 +264,27 @@
       <Filter>Source Files\GWS</Filter>
     </ClCompile>
     <ClCompile Include="$(GWS_PATH)\Source\GWS\skinDC.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\ModernStyle\modernSkin.cpp">
+      <Filter>Source Files\GWS\ModernStyle</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\tabStrip.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\toolBar.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\popupMenu.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\searchBox.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\statusBar.cpp">
+      <Filter>Source Files\GWS</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\splitView.cpp">
       <Filter>Source Files\GWS</Filter>
     </ClCompile>
     <ClCompile Include="$(GWS_PATH)\Source\GWS\skinEdge.cpp">
@@ -524,6 +551,30 @@
       <Filter>Header Files\GWS</Filter>
     </ClInclude>
     <ClInclude Include="$(GWS_PATH)\Include\GWS\wndOs.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\ModernStyle\modernSkin.h">
+      <Filter>Header Files\GWS\ModernStyle</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\ModernStyle\style.h">
+      <Filter>Header Files\GWS\ModernStyle</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\tabStrip.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\toolBar.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\popupMenu.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\searchBox.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\statusBar.h">
+      <Filter>Header Files\GWS</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\splitView.h">
       <Filter>Header Files\GWS</Filter>
     </ClInclude>
   </ItemGroup>
