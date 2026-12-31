@@ -160,6 +160,14 @@ public:
     void ensureBackBuffer();
 };
 
+#ifdef GWS_X11_PANGOCAIRO
+/**
+ * @brief Release cached drawing resources before freeing a back buffer.
+ * @param drawable X pixmap about to be replaced.
+ */
+void x11PangoInvalidateDrawable(Drawable drawable);
+#endif
+
 /*
  * Copy the back-buffer of 'window' to the screen soon, without dispatching
  * onPaint. Implemented in x11_wnd.cpp.

@@ -19,6 +19,7 @@ else()
 endif()
 set(GWS_BACKEND ${GWS_BACKEND_DEFAULT} CACHE STRING "Window-system backend: Win32, Cocoa or X11")
 set_property(CACHE GWS_BACKEND PROPERTY STRINGS Win32 Cocoa X11)
+set(GWS_PANGOCAIRO_FOUND FALSE)
 if(NOT GWS_BACKEND MATCHES "^(Win32|Cocoa|X11)$")
 	message(FATAL_ERROR "GWS_BACKEND must be Win32, Cocoa or X11 (got '${GWS_BACKEND}')")
 elseif(GWS_BACKEND STREQUAL "Win32" AND NOT WIN32)
@@ -230,6 +231,14 @@ else()
 		endif()
 	endif()
 	find_package(X11 REQUIRED)
+	# PangoCairo supplies Unicode shaping and glyph fallback for X11. Keep it
+	# optional so systems with only Xlib retain the legacy core-font backend.
+	if(UNIX AND NOT APPLE)
+		find_package(PkgConfig QUIET)
+		if(PkgConfig_FOUND)
+			pkg_check_modules(GWS_PANGOCAIRO QUIET IMPORTED_TARGET pangocairo cairo-xlib)
+		endif()
+	endif()
 	list(APPEND GWS_LIB_FILES
 		Source/GWS/UnixOS/x11_app.cpp
 		Source/GWS/UnixOS/x11_main.cpp
@@ -244,6 +253,9 @@ else()
 		Source/GWS/UnixOS/x11_clipboardOwner.cpp
 	)
 	set(GWS_PLATFORM_LIBS X11::X11)
+	if(GWS_PANGOCAIRO_FOUND)
+		list(APPEND GWS_PLATFORM_LIBS PkgConfig::GWS_PANGOCAIRO)
+	endif()
 endif()
 
 if(UNIX)
@@ -317,6 +329,11 @@ if(GWS_BACKEND STREQUAL "X11")
 	# The imported target is only usable inside this project, so the paths are written out.
 	set(GWS_CONFIG_LIBS "${X11_X11_LIB}")
 	set(GWS_CONFIG_INCLUDE_DIRS "${X11_X11_INCLUDE_PATH}")
+	if(GWS_PANGOCAIRO_FOUND)
+		list(APPEND GWS_CONFIG_LIBS ${GWS_PANGOCAIRO_LINK_LIBRARIES}
+			${GWS_PANGOCAIRO_LDFLAGS_OTHER})
+		list(APPEND GWS_CONFIG_INCLUDE_DIRS ${GWS_PANGOCAIRO_INCLUDE_DIRS})
+	endif()
 endif()
 file(MAKE_DIRECTORY "${CMAKE_SOURCE_DIR}/out/lib")
 file(WRITE "${CMAKE_SOURCE_DIR}/out/lib/GWSConfig.cmake"
@@ -332,11 +349,17 @@ target_link_libraries(GWScm_static PUBLIC ${GWS_VISION_DEP} ${GWS_XSTL_DEP} ${CM
 if(GWS_BACKEND_DEFINE)
 	target_compile_definitions(GWScm_static PUBLIC ${GWS_BACKEND_DEFINE})
 endif()
+if(GWS_PANGOCAIRO_FOUND)
+	target_compile_definitions(GWScm_static PRIVATE GWS_X11_PANGOCAIRO)
+endif()
 
 if(GWS_BUILD_SHARED AND NOT WIN32)
 	add_library(GWScm SHARED ${GWS_LIB_FILES})
 	target_link_libraries(GWScm PUBLIC ${GWS_VISION_DEP} ${GWS_XSTL_DEP} ${CMAKE_THREAD_LIBS_INIT} ${GWS_PLATFORM_LIBS})
 	if(GWS_BACKEND_DEFINE)
 		target_compile_definitions(GWScm PUBLIC ${GWS_BACKEND_DEFINE})
+	endif()
+	if(GWS_PANGOCAIRO_FOUND)
+		target_compile_definitions(GWScm PRIVATE GWS_X11_PANGOCAIRO)
 	endif()
 endif()

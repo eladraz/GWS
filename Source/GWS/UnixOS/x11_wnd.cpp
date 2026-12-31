@@ -530,6 +530,9 @@ void cX11Window::ensureBackBuffer()
 
     if (m_backBuffer != None)
     {
+#ifdef GWS_X11_PANGOCAIRO
+        x11PangoInvalidateDrawable(m_backBuffer);
+#endif
         XFreePixmap(d.m_display, m_backBuffer);
         m_backBuffer = None;
     }

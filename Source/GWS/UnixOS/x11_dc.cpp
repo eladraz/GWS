@@ -46,9 +46,9 @@
  *   - textOut() fills the text box (ascent + descent) with the background
  *     color. (x,y) is the top-left corner of the text box.
  *
- * Fonts are X core fonts (XLFD). Core fonts are Latin-1 (ISO 8859-1): code
- * points 0..255 are drawn as is, any other character is drawn as '?'.
- * There is no Unicode text on this backend; use a Xft/Unicode backend for it.
+ * When PangoCairo and cairo-xlib are available, text uses Pango shaping and
+ * system font fallback. Otherwise the backend keeps its X core-font path,
+ * which is limited to Latin-1.
  *
  * Author: Elad Raz <e@eladraz.com>
  */
@@ -67,6 +67,25 @@
 #include "GWS/pixmap.h"
 #include "GWS/dcOs.h"
 
+#ifdef GWS_X11_PANGOCAIRO
+// xStl exposes `uint` as a macro and GWS typedefs `gchar` as UTF-16. Keep
+// both names out of GLib's declarations; GLib's renamed gchar remains char.
+#ifdef uint
+#pragma push_macro("uint")
+#undef uint
+#define GWS_X11_RESTORE_UINT
+#endif
+#define gchar gws_glib_gchar
+#include <cairo/cairo.h>
+#include <cairo/cairo-xlib.h>
+#include <pango/pangocairo.h>
+#undef gchar
+#ifdef GWS_X11_RESTORE_UINT
+#pragma pop_macro("uint")
+#undef GWS_X11_RESTORE_UINT
+#endif
+#endif
+
 ////////////////////////////////////////////////////////////////////////////
 // Private helpers
 
@@ -80,8 +99,8 @@ static Display* x11Display()
 
 /*
  * Converts GWS text into Latin-1 bytes for the core fonts. Code points 0..255
- * are copied, every other character becomes '?'. 'character' is 32 bits on
- * Unix (wchar_t), or 8 bits when XSTL_UNICODE is not defined.
+ * are copied, every other character becomes '?'. GWS text is UTF-16 code
+ * units when XSTL_UNICODE is defined, or single-byte text otherwise.
  */
 static void x11ConvertText(const character* text,
                            uint length,
@@ -103,6 +122,440 @@ static void x11ConvertText(const character* text,
     }
 }
 
+#ifdef GWS_X11_PANGOCAIRO
+/*
+ * Encode one Unicode scalar value as UTF-8. Input to the GWS API is UTF-16
+ * when XSTL_UNICODE is enabled; malformed surrogate values become U+FFFD.
+ */
+static void x11AppendUtf8(cSArray<char>& out, uint32 value)
+{
+    if (value <= 0x7f)
+        out.append((char)value);
+    else if (value <= 0x7ff)
+    {
+        out.append((char)(0xc0 | (value >> 6)));
+        out.append((char)(0x80 | (value & 0x3f)));
+    }
+    else if (value <= 0xffff)
+    {
+        out.append((char)(0xe0 | (value >> 12)));
+        out.append((char)(0x80 | ((value >> 6) & 0x3f)));
+        out.append((char)(0x80 | (value & 0x3f)));
+    }
+    else
+    {
+        out.append((char)(0xf0 | (value >> 18)));
+        out.append((char)(0x80 | ((value >> 12) & 0x3f)));
+        out.append((char)(0x80 | ((value >> 6) & 0x3f)));
+        out.append((char)(0x80 | (value & 0x3f)));
+    }
+}
+
+static void x11ConvertTextUtf8(const character* text,
+                               uint length,
+                               cSArray<char>& out)
+{
+    if (text == NULL)
+        return;
+
+    for (uint i = 0; i < length; i++)
+    {
+        uint32 value;
+        if (sizeof(character) == 1)
+        {
+            value = (uint32)(unsigned char)text[i];
+        }
+        else
+        {
+            value = (uint32)text[i];
+            if ((value >= 0xd800) && (value <= 0xdbff))
+            {
+                if ((i + 1 < length) &&
+                    ((uint32)text[i + 1] >= 0xdc00) &&
+                    ((uint32)text[i + 1] <= 0xdfff))
+                {
+                    value = 0x10000 + ((value - 0xd800) << 10) +
+                            ((uint32)text[++i] - 0xdc00);
+                }
+                else
+                {
+                    value = 0xfffd;
+                }
+            }
+            else if ((value >= 0xdc00) && (value <= 0xdfff))
+            {
+                value = 0xfffd;
+            }
+        }
+        if ((value == 0) || (value == '\r') || (value == '\n') ||
+            (value == 0x000b) || (value == 0x000c) ||
+            (value == 0x2028) || (value == 0x2029))
+            value = ' ';
+        x11AppendUtf8(out, value);
+    }
+}
+
+/*
+ * One reusable Pango layout and Cairo target per recently used DC. A fixed
+ * process-wide slot count bounds native objects even when applications
+ * create and destroy many device contexts.
+ */
+class cX11PangoDCEntry
+{
+public:
+    cX11PangoDCEntry() :
+        m_dc(NULL),
+        m_drawable(None),
+        m_width(0),
+        m_height(0),
+        m_surface(NULL),
+        m_cairo(NULL),
+        m_layout(NULL)
+    {
+    }
+
+    cX11DC* m_dc;
+    Drawable m_drawable;
+    uint32 m_width;
+    uint32 m_height;
+    cairo_surface_t* m_surface;
+    cairo_t* m_cairo;
+    PangoLayout* m_layout;
+};
+
+static const uint32 X11_PANGO_DC_CACHE_SIZE = 16;
+static cX11PangoDCEntry* g_x11PangoDcCache[X11_PANGO_DC_CACHE_SIZE] = { NULL };
+static uint32 g_x11PangoDcNextSlot = 0;
+
+static void x11PangoDestroyEntry(cX11PangoDCEntry* entry)
+{
+    if (entry->m_surface != NULL)
+        cairo_surface_flush(entry->m_surface);
+    if (entry->m_layout != NULL)
+        g_object_unref(entry->m_layout);
+    if (entry->m_cairo != NULL)
+        cairo_destroy(entry->m_cairo);
+    if (entry->m_surface != NULL)
+        cairo_surface_destroy(entry->m_surface);
+    entry->m_dc = NULL;
+    entry->m_drawable = None;
+    entry->m_width = 0;
+    entry->m_height = 0;
+    entry->m_surface = NULL;
+    entry->m_cairo = NULL;
+    entry->m_layout = NULL;
+}
+
+static bool x11PangoAttach(cX11DC* dc, cX11PangoDCEntry* entry)
+{
+    cX11Display& connection = x11GetDisplay();
+    entry->m_surface = cairo_xlib_surface_create(connection.m_display,
+                                                  dc->m_drawable,
+                                                  connection.m_visual,
+                                                  (int)dc->m_window->m_backWidth,
+                                                  (int)dc->m_window->m_backHeight);
+    if (cairo_surface_status(entry->m_surface) != CAIRO_STATUS_SUCCESS)
+    {
+        x11PangoDestroyEntry(entry);
+        return false;
+    }
+
+    entry->m_cairo = cairo_create(entry->m_surface);
+    if (cairo_status(entry->m_cairo) != CAIRO_STATUS_SUCCESS)
+    {
+        x11PangoDestroyEntry(entry);
+        return false;
+    }
+
+    entry->m_layout = pango_cairo_create_layout(entry->m_cairo);
+    if (entry->m_layout == NULL)
+    {
+        x11PangoDestroyEntry(entry);
+        return false;
+    }
+
+    entry->m_dc = dc;
+    entry->m_drawable = dc->m_drawable;
+    entry->m_width = dc->m_window->m_backWidth;
+    entry->m_height = dc->m_window->m_backHeight;
+    return true;
+}
+
+static cX11PangoDCEntry* x11PangoGetEntry(cX11DC* dc, bool create)
+{
+    if ((dc->m_window != NULL) &&
+        (dc->m_drawable != dc->m_window->m_backBuffer))
+        dc->m_drawable = dc->m_window->m_backBuffer;
+
+    for (uint32 i = 0; i < X11_PANGO_DC_CACHE_SIZE; i++)
+    {
+        cX11PangoDCEntry* entry = g_x11PangoDcCache[i];
+        if ((entry != NULL) && (entry->m_dc == dc))
+        {
+            if ((entry->m_drawable == dc->m_drawable) &&
+                (entry->m_width == dc->m_window->m_backWidth) &&
+                (entry->m_height == dc->m_window->m_backHeight))
+                return entry;
+
+            x11PangoDestroyEntry(entry);
+            if (!create || !x11PangoAttach(dc, entry))
+                return NULL;
+            return entry;
+        }
+    }
+
+    if (!create)
+        return NULL;
+
+    uint32 slot = g_x11PangoDcNextSlot++ % X11_PANGO_DC_CACHE_SIZE;
+    cX11PangoDCEntry* entry = g_x11PangoDcCache[slot];
+    if (entry == NULL)
+    {
+        entry = new cX11PangoDCEntry();
+        g_x11PangoDcCache[slot] = entry;
+    }
+    else
+    {
+        x11PangoDestroyEntry(entry);
+    }
+
+    if (!x11PangoAttach(dc, entry))
+        return NULL;
+    return entry;
+}
+
+void x11PangoInvalidateDrawable(Drawable drawable)
+{
+    for (uint32 i = 0; i < X11_PANGO_DC_CACHE_SIZE; i++)
+    {
+        cX11PangoDCEntry* entry = g_x11PangoDcCache[i];
+        if ((entry != NULL) && (entry->m_drawable == drawable))
+            x11PangoDestroyEntry(entry);
+    }
+}
+
+static void x11PangoReleaseDC(cX11DC* dc)
+{
+    for (uint32 i = 0; i < X11_PANGO_DC_CACHE_SIZE; i++)
+    {
+        cX11PangoDCEntry* entry = g_x11PangoDcCache[i];
+        if ((entry != NULL) && (entry->m_dc == dc))
+        {
+            x11PangoDestroyEntry(entry);
+            return;
+        }
+    }
+}
+
+static void x11PangoFlushForXlib(cX11DC* dc)
+{
+    cX11PangoDCEntry* entry = x11PangoGetEntry(dc, false);
+    if ((entry != NULL) && (entry->m_surface != NULL))
+        cairo_surface_flush(entry->m_surface);
+}
+
+static XFontStruct* x11EnsureCoreFont(cX11DC* dc)
+{
+    if (dc->m_font == NULL)
+    {
+        dc->m_font = x11LoadFont(dc->m_fontDesc);
+        XSetFont(x11Display(), dc->m_gc, dc->m_font->fid);
+    }
+    return dc->m_font;
+}
+
+/*
+ * Font descriptions are immutable after insertion. Pango owns its own glyph
+ * cache; this small ring only avoids rebuilding the requested font settings.
+ */
+class cX11PangoFontEntry
+{
+public:
+    cX11PangoFontEntry(const cFont& font,
+                       PangoFontDescription* description,
+                       guint ascent,
+                       guint descent) :
+        m_font(font),
+        m_description(description),
+        m_ascent(ascent),
+        m_descent(descent)
+    {
+    }
+
+    cFont m_font;
+    PangoFontDescription* m_description;
+    guint m_ascent;
+    guint m_descent;
+};
+
+static const uint32 X11_PANGO_FONT_CACHE_SIZE = 32;
+static cX11PangoFontEntry* g_x11PangoFontCache[X11_PANGO_FONT_CACHE_SIZE] = { NULL };
+static uint32 g_x11PangoFontNextSlot = 0;
+
+static guint x11PangoRoundUp(guint value)
+{
+    return (value + PANGO_SCALE - 1) / PANGO_SCALE;
+}
+
+static cX11PangoFontEntry* x11PangoGetFont(cX11PangoDCEntry* entry,
+                                            const cFont& font)
+{
+    for (uint32 i = 0; i < X11_PANGO_FONT_CACHE_SIZE; i++)
+    {
+        cX11PangoFontEntry* cached = g_x11PangoFontCache[i];
+        if ((cached != NULL) && (cached->m_font == font))
+            return cached;
+    }
+
+    PangoFontDescription* description = pango_font_description_new();
+    cSArray<char> family;
+    x11ConvertTextUtf8(font.tmFontName.getBuffer(), font.tmFontName.length(), family);
+    if (family.getSize() == 0)
+    {
+        x11AppendUtf8(family, 'S');
+        x11AppendUtf8(family, 'a');
+        x11AppendUtf8(family, 'n');
+        x11AppendUtf8(family, 's');
+    }
+    family.append((char)0);
+
+    pango_font_description_set_family(description, family.getBuffer());
+    pango_font_description_set_weight(description,
+        font.tmBold ? PANGO_WEIGHT_BOLD : PANGO_WEIGHT_NORMAL);
+    pango_font_description_set_style(description,
+        font.tmItalic ? PANGO_STYLE_ITALIC : PANGO_STYLE_NORMAL);
+
+    guint height = (font.tmHeight > 0) ? font.tmHeight : 13;
+    if (height > 4096)
+        height = 4096;
+    pango_font_description_set_absolute_size(description,
+                                             (double)height * PANGO_SCALE);
+
+    PangoContext* context = pango_layout_get_context(entry->m_layout);
+    PangoFontMetrics* metrics = pango_context_get_metrics(
+        context, description, pango_language_get_default());
+    gint64 cell = (gint64)pango_font_metrics_get_ascent(metrics) +
+                  (gint64)pango_font_metrics_get_descent(metrics);
+    pango_font_metrics_unref(metrics);
+    if (cell > 0)
+    {
+        gint64 scaled = ((gint64)height * PANGO_SCALE *
+                         (gint64)height * PANGO_SCALE) / cell;
+        if (scaled < 1)
+            scaled = 1;
+        if (scaled > 0x7fffffff)
+            scaled = 0x7fffffff;
+        pango_font_description_set_absolute_size(description, (double)scaled);
+    }
+
+    PangoFontMetrics* resolved = pango_context_get_metrics(
+        context, description, pango_language_get_default());
+    guint ascent = x11PangoRoundUp((guint)pango_font_metrics_get_ascent(resolved));
+    guint descent = x11PangoRoundUp((guint)pango_font_metrics_get_descent(resolved));
+    pango_font_metrics_unref(resolved);
+
+    uint32 slot = g_x11PangoFontNextSlot++ % X11_PANGO_FONT_CACHE_SIZE;
+    cX11PangoFontEntry* old = g_x11PangoFontCache[slot];
+    if (old != NULL)
+    {
+        pango_font_description_free(old->m_description);
+        delete old;
+    }
+    g_x11PangoFontCache[slot] =
+        new cX11PangoFontEntry(font, description, ascent, descent);
+    return g_x11PangoFontCache[slot];
+}
+
+static void x11PangoGetMetrics(cX11PangoDCEntry* entry,
+                               const cFont& font,
+                               guint& ascent,
+                               guint& descent)
+{
+    cX11PangoFontEntry* resolved = x11PangoGetFont(entry, font);
+    ascent = resolved->m_ascent;
+    descent = resolved->m_descent;
+}
+
+static bool x11PangoSetText(cX11PangoDCEntry* entry,
+                            const character* text,
+                            uint length,
+                            const cFont& font,
+                            cSArray<char>& utf8)
+{
+    x11ConvertTextUtf8(text, length, utf8);
+    if (utf8.getSize() > 0x7fffffff)
+        return false;
+    pango_layout_set_font_description(entry->m_layout,
+        x11PangoGetFont(entry, font)->m_description);
+    if (utf8.getSize() == 0)
+    {
+        pango_layout_set_text(entry->m_layout, "", 0);
+        return true;
+    }
+    pango_layout_set_text(entry->m_layout, utf8.getBuffer(),
+                          (gint)utf8.getSize());
+    return true;
+}
+
+static bool x11PangoTextOut(cX11DC* dc,
+                            gint x,
+                            gint y,
+                            const character* message,
+                            uint length,
+                            const cFont& font,
+                            bool opaque)
+{
+    cX11PangoDCEntry* entry = x11PangoGetEntry(dc, true);
+    if (entry == NULL)
+        return false;
+
+    cSArray<char> text;
+    if (!x11PangoSetText(entry, message, length, font, text))
+        return false;
+    if (text.getSize() == 0)
+        return true;
+
+    gint width = 0;
+    pango_layout_get_pixel_size(entry->m_layout, &width, NULL);
+    guint ascent = 0;
+    guint descent = 0;
+    x11PangoGetMetrics(entry, font, ascent, descent);
+    gint cellHeight = (gint)(ascent + descent);
+    gint baseline = (gint)((pango_layout_get_baseline(entry->m_layout) +
+                             PANGO_SCALE - 1) / PANGO_SCALE);
+    gint originY = y + (gint)ascent - baseline;
+
+    // Cairo clips to the drawable; the font cell only defines opaque fill.
+    cairo_surface_mark_dirty(entry->m_surface);
+    cairo_t* context = entry->m_cairo;
+    cairo_save(context);
+    if (opaque && (width > 0) && (cellHeight > 0))
+    {
+        cairo_set_source_rgb(context,
+            (double)(dc->m_background & 0xff) / 255.0,
+            (double)((dc->m_background >> 8) & 0xff) / 255.0,
+            (double)((dc->m_background >> 16) & 0xff) / 255.0);
+        cairo_rectangle(context, x, y, width, cellHeight);
+        cairo_fill(context);
+    }
+    cairo_set_source_rgb(context,
+        (double)(dc->m_foreground & 0xff) / 255.0,
+        (double)((dc->m_foreground >> 8) & 0xff) / 255.0,
+        (double)((dc->m_foreground >> 16) & 0xff) / 255.0);
+    cairo_move_to(context, x, originY);
+    pango_cairo_show_layout(context, entry->m_layout);
+    cairo_restore(context);
+    cairo_surface_flush(entry->m_surface);
+    if ((cairo_status(context) != CAIRO_STATUS_SUCCESS) ||
+        (cairo_surface_status(entry->m_surface) != CAIRO_STATUS_SUCCESS))
+    {
+        x11PangoDestroyEntry(entry);
+        return false;
+    }
+    return true;
+}
+#endif
+
 /*
  * Fills the rectangle (x,y,width,height) with 'color' on the DC drawable.
  */
@@ -113,6 +566,9 @@ static void x11FillBox(cX11DC* dc,
                        guint height,
                        pixelFormat color)
 {
+#ifdef GWS_X11_PANGOCAIRO
+    x11PangoFlushForXlib(dc);
+#endif
     XSetForeground(x11Display(), dc->m_gc, x11ColorToPixel(color));
     XFillRectangle(x11Display(), dc->m_drawable, dc->m_gc,
                    x, y, width, height);
@@ -130,8 +586,15 @@ static void x11DrawText(cX11DC* dc,
     if (text.getSize() == 0)
         return;
 
+#ifdef GWS_X11_PANGOCAIRO
+    x11PangoFlushForXlib(dc);
+#endif
     Display* display = x11Display();
+#ifdef GWS_X11_PANGOCAIRO
+    XSetFont(display, dc->m_gc, x11EnsureCoreFont(dc)->fid);
+#else
     XSetFont(display, dc->m_gc, dc->m_font->fid);
+#endif
     XSetForeground(display, dc->m_gc, x11ColorToPixel(dc->m_foreground));
     XDrawString(display, dc->m_drawable, dc->m_gc, x, y,
                 text.getBuffer(), (int)text.getSize());
@@ -407,8 +870,12 @@ cX11DC* cX11DC::create(cX11Window* window)
         CHECK_MSG(false, "X11DC: Cannot create the graphics context");
     }
 
+#ifdef GWS_X11_PANGOCAIRO
+    dc->m_font = NULL;
+#else
     dc->m_font = x11LoadFont(dc->m_fontDesc);
     XSetFont(display, dc->m_gc, dc->m_font->fid);
+#endif
     return dc;
 }
 
@@ -419,6 +886,9 @@ void cX11DC::destroy(cX11DC* dc)
 
     if (dc->m_gc != NULL)
         XFreeGC(x11Display(), dc->m_gc);
+#ifdef GWS_X11_PANGOCAIRO
+    x11PangoReleaseDC(dc);
+#endif
     dc->m_gc = NULL;
     dc->m_font = NULL;
     delete dc;
@@ -458,6 +928,9 @@ void cDcOs::fillRect(const cDisplay& display,
     if ((x2 <= x1) || (y2 <= y1))
         return;
 
+#ifdef GWS_X11_PANGOCAIRO
+    x11PangoFlushForXlib(dc);
+#endif
     XSetForeground(x11Display(), dc->m_gc,
                    x11ColorToPixel(dc->m_foreground));
     XFillRectangle(x11Display(), dc->m_drawable, dc->m_gc,
@@ -507,6 +980,9 @@ void cDcOs::line(const cDisplay& display,
     }
 
     // Diagonal lines: 1 pixel wide (line width 0), both end points drawn
+#ifdef GWS_X11_PANGOCAIRO
+    x11PangoFlushForXlib(dc);
+#endif
     XSetForeground(x11Display(), dc->m_gc,
                    x11ColorToPixel(dc->m_foreground));
     XDrawLine(x11Display(), dc->m_drawable, dc->m_gc, x1, y1, x2, y2);
@@ -520,6 +996,11 @@ void cDcOs::textOut(const cDisplay& display,
                     const character* message,
                     uint len)
 {
+#ifdef GWS_X11_PANGOCAIRO
+    if (x11PangoTextOut(dc, x, y, message, len, dc->m_fontDesc, true))
+        return;
+    x11EnsureCoreFont(dc);
+#endif
     cSArray<char> text;
     x11ConvertText(message, len, text);
     if (text.getSize() == 0)
@@ -545,6 +1026,11 @@ void cDcOs::transTextOut(const cDisplay&  display,
                          const character* message,
                          uint             len)
 {
+#ifdef GWS_X11_PANGOCAIRO
+    if (x11PangoTextOut(dc, x, y, message, len, dc->m_fontDesc, false))
+        return;
+    x11EnsureCoreFont(dc);
+#endif
     cSArray<char> text;
     x11ConvertText(message, len, text);
     if (text.getSize() == 0)
@@ -576,6 +1062,23 @@ guint cDcOs::getTextWidth(const cDisplay&  display,
                           uint             length,
                           const cFont&     font)
 {
+#ifdef GWS_X11_PANGOCAIRO
+    cX11PangoDCEntry* entry = x11PangoGetEntry(dc, true);
+    if (entry != NULL)
+    {
+        cSArray<char> utf8;
+        if (x11PangoSetText(entry, text, length, font, utf8))
+        {
+            if (utf8.getSize() == 0)
+                return 0;
+            gint width = 0;
+            gint layoutHeight = 0;
+            pango_layout_get_pixel_size(entry->m_layout, &width, &layoutHeight);
+            (void)layoutHeight;
+            return (width > 0) ? (guint)width : 0;
+        }
+    }
+#endif
     XFontStruct* xfont = x11LoadFont(font);
     cSArray<char> bytes;
     x11ConvertText(text, length, bytes);
@@ -592,6 +1095,16 @@ guint cDcOs::getTextHeight(const cDisplay&  display,
                            uint             length,
                            const cFont&     font)
 {
+#ifdef GWS_X11_PANGOCAIRO
+    cX11PangoDCEntry* entry = x11PangoGetEntry(dc, true);
+    if (entry != NULL)
+    {
+        guint ascent = 0;
+        guint descent = 0;
+        x11PangoGetMetrics(entry, font, ascent, descent);
+        return ascent + descent;
+    }
+#endif
     const XFontStruct* xfont = x11LoadFont(font);
     return (guint)xfont->ascent + (guint)xfont->descent;
 }
@@ -601,6 +1114,16 @@ guint cDcOs::getTextAscent(const cDisplay& display,
                            H_DC            dc,
                            const cFont&    font)
 {
+#ifdef GWS_X11_PANGOCAIRO
+    cX11PangoDCEntry* entry = x11PangoGetEntry(dc, true);
+    if (entry != NULL)
+    {
+        guint ascent = 0;
+        guint descent = 0;
+        x11PangoGetMetrics(entry, font, ascent, descent);
+        return ascent;
+    }
+#endif
     return (guint)x11LoadFont(font)->ascent;
 }
 
@@ -609,6 +1132,16 @@ guint cDcOs::getTextDescent(const cDisplay& display,
                             H_DC            dc,
                             const cFont&    font)
 {
+#ifdef GWS_X11_PANGOCAIRO
+    cX11PangoDCEntry* entry = x11PangoGetEntry(dc, true);
+    if (entry != NULL)
+    {
+        guint ascent = 0;
+        guint descent = 0;
+        x11PangoGetMetrics(entry, font, ascent, descent);
+        return descent;
+    }
+#endif
     return (guint)x11LoadFont(font)->descent;
 }
 
@@ -623,6 +1156,9 @@ void cDcOs::draw(const cDisplay& display,
     if (impl == NULL)
         return;
 
+#ifdef GWS_X11_PANGOCAIRO
+    x11PangoFlushForXlib(dc);
+#endif
     x11PixmapCopy(impl, dc->m_drawable, dc->m_gc, x, y);
 }
 
@@ -636,6 +1172,9 @@ void cDcOs::draw(const cDisplay& display,
     if (impl == NULL)
         return;
 
+#ifdef GWS_X11_PANGOCAIRO
+    x11PangoFlushForXlib(dc);
+#endif
     x11PixmapCopyScaled(impl, dc->m_drawable, dc->m_gc, region);
 }
 
@@ -644,6 +1183,12 @@ void cDcOs::setFont(const cDisplay& display,
                     H_DC dc,
                     const cFont& font)
 {
+#ifdef GWS_X11_PANGOCAIRO
+    dc->m_fontDesc = font;
+    dc->m_font = NULL;
+    if (x11PangoGetEntry(dc, true) != NULL)
+        return;
+#endif
     XFontStruct* xfont = x11LoadFont(font);
     CHECK_MSG(xfont != NULL, "X11DC: Cannot load new font");
 

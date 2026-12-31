@@ -293,7 +293,7 @@ jobs:
 
       - name: Install X11 development files and Xvfb
         run: |
-          sudo apt-get update && sudo apt-get install -y libx11-dev xvfb xfonts-base xfonts-75dpi xfonts-100dpi
+          sudo apt-get update && sudo apt-get install -y libx11-dev libpango1.0-dev xvfb xfonts-base xfonts-75dpi xfonts-100dpi
 
       - name: Install clang
         if: matrix.compiler == 'clang'
