@@ -43,6 +43,7 @@
 #include "xStl/os/mutex.h"
 #include "xStl/os/lock.h"
 #include "xStl/except/trace.h"
+#include "xStl/data/hash.h"
 #include "GWS/dc.h"
 #include "GWS/wnd.h"
 #include "GWS/keycode.h"
@@ -64,6 +65,74 @@
 /* The window which is currently under the mouse (protected by the lock) */
 static cMutex gws_lastOverLock;
 static cWnd *gws_lastOver = NULL;
+
+extern cMutex             gwsWindowsOsWindowListLock;
+extern cHash<HWND, cWnd*> gwsWindowsOsWindowList;
+
+struct cWindowsSizeFrame;
+static cWindowsSizeFrame* gws_activeSizeFrame = NULL;
+
+struct cWindowsSizeFrame
+{
+    explicit cWindowsSizeFrame(HWND window) :
+        m_window(window), m_hasPending(false), m_pendingWidth(0), m_pendingHeight(0),
+        m_previous(gws_activeSizeFrame) { gws_activeSizeFrame = this; }
+    ~cWindowsSizeFrame() { gws_activeSizeFrame = m_previous; }
+
+    HWND m_window;
+    bool m_hasPending;
+    guint m_pendingWidth;
+    guint m_pendingHeight;
+    cWindowsSizeFrame* m_previous;
+};
+
+static bool gwsIsRegisteredWindow(HWND window, cWnd* object)
+{
+    cLock lock(gwsWindowsOsWindowListLock);
+    return gwsWindowsOsWindowList.hasKey(window) &&
+           (gwsWindowsOsWindowList[window] == object);
+}
+
+static void gwsDispatchSize(HWND window, cWnd* object,
+                            guint width, guint height)
+{
+    for (cWindowsSizeFrame* frame = gws_activeSizeFrame;
+         frame != NULL;
+         frame = frame->m_previous)
+    {
+        if (frame->m_window == window)
+        {
+            frame->m_hasPending = true;
+            frame->m_pendingWidth = width;
+            frame->m_pendingHeight = height;
+            return;
+        }
+    }
+
+    cWindowsSizeFrame frame(window);
+
+    do
+    {
+        frame.m_hasPending = false;
+        if (!gwsIsRegisteredWindow(window, object))
+            break;
+
+        // onSize may synchronously resize or destroy this window. Never use
+        // the cWnd pointer after dispatch; nested WM_SIZE messages are queued
+        // in the stack frame above and replayed only if it is still registered.
+        object->onSize(width, height);
+
+        if (!frame.m_hasPending ||
+            ((frame.m_pendingWidth == width) &&
+             (frame.m_pendingHeight == height)))
+        {
+            break;
+        }
+        width = frame.m_pendingWidth;
+        height = frame.m_pendingHeight;
+    }
+    while (true);
+}
 
 
 /*
@@ -553,13 +622,27 @@ void GWSWindowsDispatch(cWnd *mWnd, UINT message, WPARAM wParam, LPARAM lParam)
              * m_saveRect is relative to the parent, GetWindowRect is relative
              * to the screen. Keep the position and take only the new size.
              */
+            HWND window = mWnd->getHandle();
             RECT windowRect;
-            GetWindowRect(mWnd->getHandle(), &windowRect);
+            GetWindowRect(window, &windowRect);
             cPoint upperLeft = mWnd->m_saveRect.getUpperLeft();
+            bool resized = (mWnd->m_saveRect.getWidth() !=
+                            (guint)(windowRect.right - windowRect.left)) ||
+                           (mWnd->m_saveRect.getHeight() !=
+                            (guint)(windowRect.bottom - windowRect.top));
             mWnd->m_saveRect = cRect(upperLeft,
                                      cPoint(upperLeft.getX() + (windowRect.right - windowRect.left),
                                             upperLeft.getY() + (windowRect.bottom - windowRect.top)));
             cWndOs::changeBackPaintWindow(mWnd);
+
+            if (resized)
+            {
+                RECT clientRect;
+                GetClientRect(window, &clientRect);
+                gwsDispatchSize(window, mWnd,
+                                (guint)(clientRect.right - clientRect.left),
+                                (guint)(clientRect.bottom - clientRect.top));
+            }
         }
         break;
     }

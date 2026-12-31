@@ -98,6 +98,14 @@ static cMacWindow* g_macCapture = NULL;
 // The local event monitor which routes the mouse while captured
 static id g_macCaptureMonitor = nil;
 
+struct cMacSizeFrame
+{
+    cMacWindow* m_window;
+    bool m_hasPending;
+    guint m_pendingWidth;
+    guint m_pendingHeight;
+};
+
 /////////////////////////////////////////////////////////////////////////////
 // Helpers
 
@@ -446,6 +454,9 @@ static void macFreeWindow(cMacWindow* w)
     if (g_macCapture == w)
         macReleaseCapture();
 
+    if (w->m_sizeDispatch != NULL)
+        ((cMacSizeFrame*)w->m_sizeDispatch)->m_window = NULL;
+
     // Keep the Cocoa objects alive until the end of the current event, since
     // this may be called from one of their own methods.
     __autoreleasing GWSView* keepView = w->m_view;
@@ -565,6 +576,62 @@ static void macSyncRect(cMacWindow* w)
     cWndOs::changeBackPaintWindow(w->m_object);
 }
 
+/* Dispatch size changes once, serializing any resize caused by onSize(). */
+static void macDispatchSize(cMacWindow* w, guint width, guint height)
+{
+    if ((w == NULL) || (w->m_object == NULL) || w->m_isDestroyed)
+        return;
+    if ((w->m_lastSizeWidth == width) && (w->m_lastSizeHeight == height))
+        return;
+
+    w->m_lastSizeWidth = width;
+    w->m_lastSizeHeight = height;
+    cWnd* object = w->m_object;
+    cMacSizeFrame* active = (cMacSizeFrame*)w->m_sizeDispatch;
+    if (active != NULL)
+    {
+        active->m_hasPending = true;
+        active->m_pendingWidth = width;
+        active->m_pendingHeight = height;
+        return;
+    }
+
+    cMacSizeFrame frame;
+    frame.m_window = w;
+    frame.m_hasPending = false;
+    frame.m_pendingWidth = 0;
+    frame.m_pendingHeight = 0;
+    w->m_sizeDispatch = &frame;
+
+    do
+    {
+        frame.m_hasPending = false;
+        cMacWindow* liveWindow = frame.m_window;
+        if ((liveWindow == NULL) || liveWindow->m_isDestroyed ||
+            (liveWindow->m_object != object))
+        {
+            break;
+        }
+
+        macGuard([=] { object->onSize(width, height); });
+
+        // macFreeWindow clears frame.m_window before freeing the window. After
+        // onSize, consult only this stack frame until that lifetime check.
+        if (frame.m_window == NULL || !frame.m_hasPending ||
+            ((frame.m_pendingWidth == width) &&
+             (frame.m_pendingHeight == height)))
+        {
+            break;
+        }
+        width = frame.m_pendingWidth;
+        height = frame.m_pendingHeight;
+    }
+    while (frame.m_window != NULL);
+
+    if (frame.m_window != NULL)
+        frame.m_window->m_sizeDispatch = NULL;
+}
+
 /////////////////////////////////////////////////////////////////////////////
 // NSWindow / NSView implementations
 
@@ -603,7 +670,14 @@ static void macSyncRect(cMacWindow* w)
 
 - (void)windowDidResize:(NSNotification*)notification
 {
-    macSyncRect(m_macWindow);
+    cMacWindow* w = m_macWindow;
+    macSyncRect(w);
+    if ((w != NULL) && (w->m_view != nil))
+    {
+        NSRect bounds = [w->m_view bounds];
+        macDispatchSize(w, (guint)macToGint(bounds.size.width),
+                        (guint)macToGint(bounds.size.height));
+    }
 }
 
 - (void)windowDidMove:(NSNotification*)notification
@@ -684,6 +758,10 @@ static NSArray* macDropURLs(NSPasteboard* pasteboard)
     w->m_isDirty = true;
     [self setNeedsDisplay:YES];
     macSyncRect(w);
+
+    NSRect bounds = [self bounds];
+    macDispatchSize(w, (guint)macToGint(bounds.size.width),
+                    (guint)macToGint(bounds.size.height));
 }
 
 - (void)viewDidChangeBackingProperties
@@ -1054,6 +1132,9 @@ H_WND cWndOs::createWindow(const cDisplay&   display,
                               background.getGreenChannel(),
                               background.getBlueChannel());
     w->m_scale = 1.0;
+    w->m_lastSizeWidth = 0;
+    w->m_lastSizeHeight = 0;
+    w->m_sizeDispatch = NULL;
 
     if (isTopLevel)
     {
@@ -1136,6 +1217,12 @@ void cWndOs::registerWindowCallback(const cDisplay & display,
 
     // The events can flow from now on, the onCreate comes after registration
     window->m_object = object;
+    if (window->m_view != nil)
+    {
+        NSRect bounds = [window->m_view bounds];
+        window->m_lastSizeWidth = (guint)macToGint(bounds.size.width);
+        window->m_lastSizeHeight = (guint)macToGint(bounds.size.height);
+    }
     object->onCreate();
     object->m_isCreated = true;
 }
@@ -1332,9 +1419,6 @@ void cWndOs::setWindowRect(const cDisplay& display,
                                   rect.getHeight());
         [window->m_view setFrame:frame];
     }
-
-    if (window->m_object != NULL)
-        cWndOs::changeBackPaintWindow(window->m_object);
 }
 
 void cWndOs::defaultPaint(cDC& dc, cWnd* object)

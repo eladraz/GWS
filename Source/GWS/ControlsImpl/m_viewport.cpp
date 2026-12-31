@@ -93,41 +93,43 @@ void cNormalViewport::changeScrollSize(cView& viewport)
     cRect newRect = getMainWindowRect(viewport,
                                       viewport.getCreateWindowRectangle());
     newRect.normalizeRect();
-    viewport.setWindowRect(newRect);
+
+    cNormalViewContext* context = (cNormalViewContext*)
+                                        (viewport.getContext().getPointer());
+    // Keep the wrapper at the externally requested bounds and lay out its
+    // viewport child at a local origin inside the wrapper.
+    context->getDecorationWindow()->setWindowRect(
+        viewport.getCreateWindowRectangle());
+    viewport.cWnd::setWindowRect(newRect);
 
     // Create/remove the scroll bars
     regenerateScrolling(viewport);
 
     // Update the range of the scrolling.
-    // Get the context
-    cNormalViewContext* context = (cNormalViewContext*)
-                                        (viewport.getContext().getPointer());
-
-    // Update horizontal scroll position
+    guint horizontalMaximum = 0;
     if (context->getHScroll() != NULL)
     {
         if (viewport.getViewportWidth() > newRect.getWidth())
-        {
-            context->getHScroll()->setScrollMax(viewport.getViewportWidth() -
-                                                newRect.getWidth());
-        } else
-        {
-            context->getHScroll()->setScrollMax(0);
-        }
+            horizontalMaximum = viewport.getViewportWidth() - newRect.getWidth();
+        context->getHScroll()->setScrollMax(horizontalMaximum);
     }
 
-    // Update vertical scroll position
+    guint verticalMaximum = 0;
     if (context->getVScroll() != NULL)
     {
         if (viewport.getViewportHeight() > newRect.getHeight())
-        {
-            context->getVScroll()->setScrollMax(viewport.getViewportHeight() -
-                                                newRect.getHeight());
-        } else
-        {
-            context->getVScroll()->setScrollMax(0);
-        }
+            verticalMaximum = viewport.getViewportHeight() - newRect.getHeight();
+        context->getVScroll()->setScrollMax(verticalMaximum);
     }
+
+    // Clamp the live scroll offset when a resize shrinks a range or removes a bar.
+    gint x = context->getHScroll() != NULL ? viewport.getScrollX() : 0;
+    gint y = context->getVScroll() != NULL ? viewport.getScrollY() : 0;
+    if (x > (gint)horizontalMaximum) x = (gint)horizontalMaximum;
+    if (y > (gint)verticalMaximum) y = (gint)verticalMaximum;
+    if (x < 0) x = 0;
+    if (y < 0) y = 0;
+    viewport.scrollTo(x, y);
 }
 
 void cNormalViewport::showViewport(cView& viewport, const cPoint& pt)
@@ -215,35 +217,27 @@ void cNormalViewport::scrollChange(cView& viewport,
 cRect cNormalViewport::getMainWindowRect(const cView& viewport,
                                          const cRect& rect)
 {
-    cRect region = rect;
+    const gint width = (gint)rect.getWidth();
+    const gint height = (gint)rect.getHeight();
 
     bool shouldCreateVerticalScroll;
     bool shouldCreateHorizontalScroll;
 
-    isScrolling(rect.getWidth(),
-                rect.getHeight(),
+    isScrolling((guint)width,
+                (guint)height,
                 viewport,
                 &shouldCreateHorizontalScroll,
                 &shouldCreateVerticalScroll);
 
-
-    /* Put right bar scrolling */
+    gint availableWidth = width;
+    gint availableHeight = height;
     if (shouldCreateVerticalScroll)
-        region = cRect(region.getUpperLeftX(),
-                       region.getUpperLeftY(),
-                       region.getBottomRightX() -
-                            viewport.getViewportSkin()->m_vscrollDefaultWidth,
-                       region.getBottomRightY());
-
-    /* Put bottom bar scrolling */
+        availableWidth -= viewport.getViewportSkin()->m_vscrollDefaultWidth;
     if (shouldCreateHorizontalScroll)
-        region = cRect(region.getUpperLeftX(),
-                       region.getUpperLeftY(),
-                       region.getBottomRightX(),
-                       region.getBottomRightY() -
-                            viewport.getViewportSkin()->m_hscrollDefaultHeight);
-
-    return region;
+        availableHeight -= viewport.getViewportSkin()->m_hscrollDefaultHeight;
+    if (availableWidth < 0) availableWidth = 0;
+    if (availableHeight < 0) availableHeight = 0;
+    return cRect(0, 0, availableWidth, availableHeight);
 }
 
 void cNormalViewport::isPrivateScrolling(guint cx, guint cy,
@@ -301,6 +295,14 @@ void cNormalViewport::isScrolling(guint cx, guint cy,
     ASSERT(shouldGenerateHorizontal != NULL);
     ASSERT(shouldGenerateVertical != NULL);
 
+    // A minimized/collapsed view has no usable area for a scrollbar.
+    if (cx == 0 || cy == 0)
+    {
+        *shouldGenerateHorizontal = false;
+        *shouldGenerateVertical = false;
+        return;
+    }
+
     // Temporary variables
     bool hrz;
     bool vrz;
@@ -317,13 +319,15 @@ void cNormalViewport::isScrolling(guint cx, guint cy,
     // I need to generate only one scroll, is this affect the other one?
     if (hrz)
     {
-        isPrivateScrolling(cx, cy - viewport.getViewportSkin()->m_hscrollDefaultHeight,
+        const guint height = viewport.getViewportSkin()->m_hscrollDefaultHeight;
+        isPrivateScrolling(cx, cy > height ? cy - height : 0,
                            viewport, &hrz, &vrz);
         *shouldGenerateHorizontal = hrz;
         *shouldGenerateVertical = vrz;
     } else
     {
-        isPrivateScrolling(cx - viewport.getViewportSkin()->m_vscrollDefaultWidth, cy,
+        const guint width = viewport.getViewportSkin()->m_vscrollDefaultWidth;
+        isPrivateScrolling(cx > width ? cx - width : 0, cy,
                            viewport, &hrz, &vrz);
         *shouldGenerateHorizontal = hrz;
         *shouldGenerateVertical = vrz;
@@ -335,9 +339,10 @@ void cNormalViewport::regenerateScrolling(cView& viewport)
     // Test the validation of the viewport
     ASSERT(viewport.getContext()->getType() == PACKAGE_VIEWPORT_NORMALPACK);
 
-    // Normalize region
+    // Scroll bars live under the decoration, so their bounds use its local origin.
     cRect region = viewport.getCreateWindowRectangle();
     region.normalizeRect();
+    region = cRect(0, 0, (gint)region.getWidth(), (gint)region.getHeight());
 
     bool shouldCreateVerticalScroll;
     bool shouldCreateHorizontalScroll;
@@ -352,84 +357,71 @@ void cNormalViewport::regenerateScrolling(cView& viewport)
                                         (viewport.getContext().getPointer());
 
     // Create the scroll-bars
-    if ((shouldCreateVerticalScroll) && (context->getVScroll() == NULL))
+    if (shouldCreateVerticalScroll)
     {
-        // Calculate the height of the scroll-bar
-        uint height = region.getBottomRightY();
+        const gint width = (gint)region.getWidth();
+        gint left = width - (gint)viewport.getViewportSkin()->m_vscrollDefaultWidth;
+        gint bottom = (gint)region.getHeight();
         if (shouldCreateHorizontalScroll)
+            bottom -= viewport.getViewportSkin()->m_hscrollDefaultHeight;
+        if (left < 0) left = 0;
+        if (bottom < 1) bottom = 1;
+        const cRect scrollRegion(left, 0, width, bottom);
+        if (context->getVScroll() != NULL)
+            context->getVScroll()->setWindowRect(scrollRegion);
+        else
         {
-            height-= viewport.getViewportSkin()->m_hscrollDefaultHeight;
+            cScrollBar* vscroll = viewport.getViewportSkin()->createNewScrollBar();
+            context->setupVScroll(vscroll);
+
+            vscroll->create(viewport.getCreateDisplay(),
+                            context->getDecorationWindow(),
+                            viewport.getViewportSkin(),
+                            scrollRegion,
+                            cScrollBar::ScrollbarVertical,
+                            // The increasement for the scrolling
+                            viewport.getScrollWidth(),
+                            viewport.getScrollHeight(),
+                            // The page increasement
+                            viewport.getScrollPageWidth(),
+                            viewport.getScrollPageHeight());
+            vscroll->linkParent(context->getDecorationWindow());
         }
-
-        // Calculate the region of the scroll-bar
-        cRect scrollRegion(region.getBottomRightX() -
-                              viewport.getViewportSkin()->m_vscrollDefaultWidth,
-                           region.getUpperLeftY(),
-                           region.getBottomRightX(),
-                           height);
-
-        // Instance new vertical scroll bar
-        cScrollBar* vscroll = viewport.getViewportSkin()->createNewScrollBar();
-        context->setupVScroll(vscroll);
-
-        vscroll->create(viewport.getCreateDisplay(),
-                        context->getDecorationWindow(),
-                        viewport.getViewportSkin(),
-                        scrollRegion,
-                        cScrollBar::ScrollbarVertical,
-                        // The increasement for the scrolling
-                        viewport.getScrollWidth(),
-                        viewport.getScrollHeight(),
-                        // The page increasement
-                        viewport.getScrollPageWidth(),
-                        viewport.getScrollPageHeight());
-        vscroll->linkParent(context->getDecorationWindow());
     }
+    else context->setupVScroll(NULL);
 
-    if ((shouldCreateHorizontalScroll) && (context->getHScroll() == NULL))
+    if (shouldCreateHorizontalScroll)
     {
-        // Calculate the width of the scroll-bar
-        uint width = region.getBottomRightX();
+        gint right = (gint)region.getWidth();
+        gint top = (gint)region.getHeight() -
+                   (gint)viewport.getViewportSkin()->m_hscrollDefaultHeight;
         if (shouldCreateVerticalScroll)
+            right -= viewport.getViewportSkin()->m_vscrollDefaultWidth;
+        if (right < 1) right = 1;
+        if (top < 0) top = 0;
+        const cRect scrollRegion(0, top, right, (gint)region.getHeight());
+        if (context->getHScroll() != NULL)
+            context->getHScroll()->setWindowRect(scrollRegion);
+        else
         {
-            width-= viewport.getViewportSkin()->m_vscrollDefaultWidth;
+            cScrollBar* hscroll = viewport.getViewportSkin()->createNewScrollBar();
+            context->setupHScroll(hscroll);
+
+            hscroll->create(viewport.getCreateDisplay(),
+                            context->getDecorationWindow(),
+                            viewport.getViewportSkin(),
+                            scrollRegion,
+                            cScrollBar::ScrollbarHorizontal,
+                            // The increasement for the scrolling
+                            viewport.getScrollWidth(),
+                            viewport.getScrollHeight(),
+                            // The page increasement
+                            viewport.getScrollPageWidth(),
+                            viewport.getScrollPageHeight());
+            hscroll->linkParent(context->getDecorationWindow());
         }
-
-        cRect scrollRegion(region.getUpperLeftX(),
-                           region.getBottomRightY() -
-                              viewport.getViewportSkin()->m_hscrollDefaultHeight,
-                           width,
-                           region.getBottomRightY());
-
-        // Calculate the width of the scrolling longest character ('m')
-        cScrollBar* hscroll = viewport.getViewportSkin()->createNewScrollBar();
-        context->setupHScroll(hscroll);
-
-        hscroll->create(viewport.getCreateDisplay(),
-                        context->getDecorationWindow(),
-                        viewport.getViewportSkin(),
-                        scrollRegion,
-                        cScrollBar::ScrollbarHorizontal,
-                        // The increasement for the scrolling
-                        viewport.getScrollWidth(),
-                        viewport.getScrollHeight(),
-                        // The page increasement
-                        viewport.getScrollPageWidth(),
-                        viewport.getScrollPageHeight());
-        hscroll->linkParent(context->getDecorationWindow());
     }
-
-    // Delete the old scroll-bar, if needed.
-    if (!shouldCreateVerticalScroll)
-    {
-        context->setupVScroll(NULL);
-    }
-
-    // Delete the old scroll-bar, if needed.
-    if (!shouldCreateHorizontalScroll)
-    {
-        context->setupHScroll(NULL);
-    }
+    else context->setupHScroll(NULL);
 }
 
 cNormalViewport::cNormalViewContext::cNormalViewContext() :

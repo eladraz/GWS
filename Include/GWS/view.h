@@ -134,6 +134,13 @@ public:
                 ViewportFlags    viewportFlags);
 
     /*
+     * Resize/reposition the complete view: decoration, viewport, and scrolling.
+     * Unlike cWnd::setWindowRect(), this updates the viewport's stored bounds
+     * and asks the viewport arranger to lay out its child windows.
+     */
+    virtual void setWindowRect(const cRect& rect);
+
+    /*
      * Change the logical size for the viewport. The scrolling will be changed
      * according to this value.
      *
@@ -227,8 +234,7 @@ public:
     const cDisplay& getCreateDisplay();
 
     /*
-     * Return the rectangle for the window size as given as the parameter at the
-     * 'create' function.
+     * Return the current outer rectangle used by the viewport decoration.
      */
     cRect getCreateWindowRectangle() const;
 

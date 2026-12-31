@@ -120,6 +120,11 @@ public:
     // true while destroyWindow() runs onDestroy (which may re-enter, e.g. the
     // destructor of the cWnd calls close() again)
     bool m_isDestroying;
+    // Current and in-flight size callback state. The in-flight pointer refers
+    // to a stack frame and is cleared before this cMacWindow is freed.
+    guint m_lastSizeWidth;
+    guint m_lastSizeHeight;
+    void* m_sizeDispatch;
     // set when destroyWindow() was re-entered during onDestroy; the outer
     // call then frees the window and must not touch the cWnd any more
     bool m_destroyReentered;

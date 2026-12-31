@@ -449,6 +449,24 @@ void cWndOs::setWindowRect(const cDisplay& display,
                            H_WND window,
                            const cRect& rect)
 {
+    // cWnd::setWindowRect has already cached the requested rectangle. Restore
+    // the current native size before MoveWindow so WM_SIZE can detect the
+    // transition and suppress notifications for position-only/no-op updates.
+    RECT oldWindowRect;
+    GetWindowRect(window, &oldWindowRect);
+    {
+        cLock lock(gwsWindowsOsWindowListLock);
+        if (gwsWindowsOsWindowList.hasKey(window))
+        {
+            cWnd* object = gwsWindowsOsWindowList[window];
+            cPoint upperLeft = object->m_saveRect.getUpperLeft();
+            object->m_saveRect = cRect(
+                upperLeft,
+                cPoint(upperLeft.getX() + (oldWindowRect.right - oldWindowRect.left),
+                       upperLeft.getY() + (oldWindowRect.bottom - oldWindowRect.top)));
+        }
+    }
+
     MoveWindow(window, rect.getUpperLeft().getX(),
                        rect.getUpperLeft().getY(),
                        rect.getWidth(),

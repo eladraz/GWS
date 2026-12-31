@@ -99,6 +99,15 @@ void cView::create(const cDisplay&  display,
     m_viewport->createViewport(*this);
 }
 
+void cView::setWindowRect(const cRect& rect)
+{
+    CHECK(hHandle != H_WND_NULL);
+    // Keep the wrapper's requested bounds current before the viewport derives
+    // its inner editor and scrollbar rectangles from them.
+    m_windowRectangle = rect;
+    m_viewport->changeScrollSize(*this);
+}
+
 void cView::changeViewportSize(guint cx, guint cy)
 {
     // Change the viewport perspective.
