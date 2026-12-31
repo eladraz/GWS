@@ -895,7 +895,8 @@ static bool x11IsDoubleClick(const XButtonEvent& event)
 
 static void x11ButtonEvent(const XButtonEvent& event, bool pressed)
 {
-    if (event.button != Button1 && event.button != Button4 && event.button != Button5)
+    if (event.button != Button1 && event.button != Button3 &&
+        event.button != Button4 && event.button != Button5)
         return;
 
     cX11Window* w = x11EventWindow(event.window);
@@ -903,7 +904,7 @@ static void x11ButtonEvent(const XButtonEvent& event, bool pressed)
         return;
 
     cWnd* object = w->m_object;
-    if (event.button != Button1)
+    if (event.button == Button4 || event.button == Button5)
     {
         gint pixels = event.button == Button4 ? -48 : 48;
         if (pressed) x11Guard([=] { object->onMouseWheel(pixels); });
@@ -913,7 +914,11 @@ static void x11ButtonEvent(const XButtonEvent& event, bool pressed)
     cPoint point(event.x + object->getScrollX(),
                  event.y + object->getScrollY());
 
-    if (!pressed)
+    if (event.button == Button3)
+    {
+        if (pressed) x11Guard([=] { object->onRButtonDown(flags, point); });
+    }
+    else if (!pressed)
     {
         x11Guard([=] { object->onLButtonUp(flags, point); });
     }

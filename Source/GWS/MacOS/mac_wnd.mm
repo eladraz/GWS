@@ -211,6 +211,7 @@ enum macMouseKind
 {
     macMouseDown,
     macMouseDoubleDown,
+    macRightMouseDown,
     macMouseUp,
     macMouseMove
 };
@@ -246,6 +247,9 @@ static void macDispatchMouse(cMacWindow* w,
     {
     case macMouseDown:
         macGuard([=] { object->onLButtonDown(flags, point); });
+        break;
+    case macRightMouseDown:
+        macGuard([=] { object->onRButtonDown(flags, point); });
         break;
     case macMouseDoubleDown:
         macGuard([=] { object->onLButtonDoubleDown(flags, point); });
@@ -378,6 +382,9 @@ static NSEvent* macRouteCapturedEvent(NSEvent* event)
         macDispatchMouse(w,
                          ([event clickCount] == 2) ? macMouseDoubleDown : macMouseDown,
                          macMouseFlags([event modifierFlags]), local);
+        break;
+    case NSEventTypeRightMouseDown:
+        macDispatchMouse(w, macRightMouseDown, macMouseFlags([event modifierFlags]), local);
         break;
     case NSEventTypeLeftMouseUp:
         macDispatchMouse(w, macMouseUp, macMouseFlags([event modifierFlags]), local);
@@ -739,6 +746,15 @@ static NSArray* macDropURLs(NSPasteboard* pasteboard)
     macDispatchMouse(w,
                      ([event clickCount] == 2) ? macMouseDoubleDown : macMouseDown,
                      macMouseFlags([event modifierFlags]), local);
+}
+
+- (void)rightMouseDown:(NSEvent*)event
+{
+    cMacWindow* w = m_macWindow;
+    if (w == NULL)
+        return;
+    NSPoint local = [self convertPoint:[event locationInWindow] fromView:nil];
+    macDispatchMouse(w, macRightMouseDown, macMouseFlags([event modifierFlags]), local);
 }
 
 - (void)mouseUp:(NSEvent*)event
@@ -1377,6 +1393,7 @@ void cWndOs::setCapture(const cDisplay& display, H_WND window)
     if (g_macCaptureMonitor == nil)
     {
         NSEventMask mask = NSEventMaskLeftMouseDown |
+                           NSEventMaskRightMouseDown |
                            NSEventMaskLeftMouseUp |
                            NSEventMaskLeftMouseDragged |
                            NSEventMaskMouseMoved;

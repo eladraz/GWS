@@ -417,6 +417,10 @@ void cWnd::onLButtonDoubleDown(uint32 flags, const cPoint& point)
 {
 }
 
+void cWnd::onRButtonDown(uint32 flags, const cPoint& point)
+{
+}
+
 void cWnd::onLButtonUp(uint32 nFlags, const cPoint& point)
 {
 }

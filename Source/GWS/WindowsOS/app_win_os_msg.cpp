@@ -443,6 +443,8 @@ void GWSWindowsDispatch(cWnd *mWnd, UINT message, WPARAM wParam, LPARAM lParam)
         mWnd->onMouseMove(flags, cPoint(x, y));
         break;
 
+    case WM_RBUTTONDOWN:
+    case WM_RBUTTONDBLCLK:
     case WM_LBUTTONDOWN:
         x = GET_X_LPARAM(lParam) + mWnd->m_scrollX;
         y = GET_Y_LPARAM(lParam) + mWnd->m_scrollY;
@@ -451,7 +453,10 @@ void GWSWindowsDispatch(cWnd *mWnd, UINT message, WPARAM wParam, LPARAM lParam)
         if (wParam & MK_CONTROL) flags |= cWnd::ControlDown;
         if (wParam & MK_SHIFT) flags |= cWnd::ShiftDown;
 
-        mWnd->onLButtonDown(flags, cPoint(x, y));
+        if (message == WM_LBUTTONDOWN)
+            mWnd->onLButtonDown(flags, cPoint(x, y));
+        else
+            mWnd->onRButtonDown(flags, cPoint(x, y));
         break;
 
     case WM_LBUTTONDBLCLK:

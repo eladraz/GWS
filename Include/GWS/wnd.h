@@ -394,6 +394,15 @@ public:
      */
     virtual void onLButtonUp(uint32 nFlags, const cPoint& point);
 
+    /**
+     * @brief Handle a press of the right mouse button.
+     * @details A second press of a double click arrives here too. The default
+     *    implementation does nothing.
+     * @param flags Modifier keys, a combination of KeyboardState values.
+     * @param point Pointer position, in the coordinates of onLButtonDown().
+     */
+    virtual void onRButtonDown(uint32 flags, const cPoint& point);
+
     /*
      * Called when the window receives a command. The command are messages
      * sending from other window and they describe some kind of notification

@@ -35,6 +35,11 @@ On X11, initialize GWS and keep pumping events while you own the selection.
 GWS serves the desktop clipboard over X11, independently of xStl's process-local
 Unix storage. Reading text can dispatch callbacks while waiting for the owner.
 
+Right mouse button
+------------------
+Override `cWnd::onRButtonDown(flags, point)` to open a context menu. The point
+uses the same coordinates as a left click.
+
 Setting Up Environment
 ======================
 ```
