@@ -227,7 +227,8 @@ enum macMouseKind
 static uint32 macMouseFlags(NSEventModifierFlags modifiers)
 {
     uint32 flags = 0;
-    if (modifiers & NSEventModifierFlagControl)
+    // Command-click is the mouse form of Control-click on other systems.
+    if (modifiers & (NSEventModifierFlagControl | NSEventModifierFlagCommand))
         flags |= cWnd::ControlDown;
     if (modifiers & NSEventModifierFlagShift)
         flags |= cWnd::ShiftDown;
