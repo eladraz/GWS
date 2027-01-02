@@ -180,6 +180,7 @@
     <ClCompile Include="test_skinFrameWin95Glyph.cpp" />
     <ClCompile Include="test_skinCaptionButton.cpp" />
     <ClCompile Include="test_skinPainterApi.cpp" />
+    <ClCompile Include="test_borlandSkin.cpp" />
     <ClCompile Include="test_win95Metrics.cpp" />
     <ClCompile Include="test_win95Palette.cpp" />
     <ClCompile Include="test_win95PaintBasic.cpp" />

@@ -98,6 +98,8 @@ public:
         MotifSkin = 0,
         /** @brief The rounded, palette-driven modern skin. */
         ModernSkin = 1,
+        /** @brief The flat, 16-color Borland skin. */
+        BorlandSkin = 2,
     };
 
     // Functions

@@ -175,6 +175,7 @@ set(GWS_TEST_SOURCES
 	test_skinFrameWin95Glyph.cpp
 	test_skinCaptionButton.cpp
 	test_skinPainterApi.cpp
+	test_borlandSkin.cpp
 	test_win95Metrics.cpp
 	test_win95PaintBasic.cpp
 	test_win95PaintBars.cpp

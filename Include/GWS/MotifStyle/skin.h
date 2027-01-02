@@ -142,8 +142,8 @@ public:
 
 public:
     // The Motif painters of this skin: the palette and the metrics the painters draw with.
-    cMotifPainter& getPainter() { return m_painter; }
-    const cMotifPainter& getPainter() const { return m_painter; }
+    virtual cMotifPainter& getPainter() { return m_painter; }
+    virtual const cMotifPainter& getPainter() const { return m_painter; }
 
     // Public members
 

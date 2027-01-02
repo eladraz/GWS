@@ -17,6 +17,9 @@
     <Filter Include="Source Files\GWS\ModernStyle">
       <UniqueIdentifier>{C7B9500D-ECF1-4D40-A260-945A8699B5C6}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Source Files\GWS\BorlandStyle">
+      <UniqueIdentifier>{4D07871B-ADBA-484F-97C4-18512EDA79EB}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Source Files\GWS\ControlsImpl">
       <UniqueIdentifier>{B5DDC88E-FAE1-4C6E-8555-BBCDBCF071D6}</UniqueIdentifier>
     </Filter>
@@ -35,6 +38,9 @@
     </Filter>
     <Filter Include="Header Files\GWS\ModernStyle">
       <UniqueIdentifier>{9AEB73EE-F870-4AA5-9345-19DF7D007CB3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Header Files\GWS\BorlandStyle">
+      <UniqueIdentifier>{8671585F-ABAF-43F9-A779-CF7EF12FCE70}</UniqueIdentifier>
     </Filter>
     <Filter Include="Header Files\GWS\ControlsImpl">
       <UniqueIdentifier>{B507D99B-D09B-431D-B5AF-1ED917679549}</UniqueIdentifier>
@@ -274,6 +280,9 @@
     </ClCompile>
     <ClCompile Include="$(GWS_PATH)\Source\GWS\ModernStyle\modernSkin.cpp">
       <Filter>Source Files\GWS\ModernStyle</Filter>
+    </ClCompile>
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\BorlandStyle\borlandSkin.cpp">
+      <Filter>Source Files\GWS\BorlandStyle</Filter>
     </ClCompile>
     <ClCompile Include="$(GWS_PATH)\Source\GWS\tabStrip.cpp">
       <Filter>Source Files\GWS</Filter>
@@ -564,6 +573,9 @@
     </ClInclude>
     <ClInclude Include="$(GWS_PATH)\Include\GWS\ModernStyle\modernSkin.h">
       <Filter>Header Files\GWS\ModernStyle</Filter>
+    </ClInclude>
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\BorlandStyle\borlandSkin.h">
+      <Filter>Header Files\GWS\BorlandStyle</Filter>
     </ClInclude>
     <ClInclude Include="$(GWS_PATH)\Include\GWS\ModernStyle\style.h">
       <Filter>Header Files\GWS\ModernStyle</Filter>

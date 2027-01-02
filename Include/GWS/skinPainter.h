@@ -62,14 +62,15 @@ enum eGwsSkinKind
 {
     GWS_SKIN_MOTIF = 0,
     GWS_SKIN_WIN95 = 1,
-    GWS_SKIN_COUNT = 2
+    GWS_SKIN_BORLAND = 2,
+    GWS_SKIN_COUNT = 3
 };
 
 // The containers are shared by every skin.
 typedef cMotifMetrics cSkinMetrics;
 typedef cMotifPalette cSkinPalette;
 
-// "motif", "win95" for the two kinds; NULL for any other value.
+// "motif", "win95" or "borland". Returns NULL for any other value.
 const char* gwsSkinName(eGwsSkinKind kind);
 
 // ASCII case-insensitive, exact match of gwsSkinName() values; false otherwise (kind untouched).

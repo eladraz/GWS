@@ -144,6 +144,7 @@ list(APPEND GWS_LIB_FILES
 	Source/GWS/skinFrame.cpp
 	Source/GWS/skinPainter.cpp
 	Source/GWS/ModernStyle/modernSkin.cpp
+	Source/GWS/BorlandStyle/borlandSkin.cpp
 	Source/GWS/tabStrip.cpp
 	Source/GWS/toolBar.cpp
 	Source/GWS/popupMenu.cpp

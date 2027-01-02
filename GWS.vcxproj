@@ -231,6 +231,7 @@
     <ClCompile Include="$(GWS_PATH)\Source\GWS\skinEdgeDiag.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\skinPainter.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\ModernStyle\modernSkin.cpp" />
+    <ClCompile Include="$(GWS_PATH)\Source\GWS\BorlandStyle\borlandSkin.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\tabStrip.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\toolBar.cpp" />
     <ClCompile Include="$(GWS_PATH)\Source\GWS\popupMenu.cpp" />
@@ -334,6 +335,7 @@
     <ClInclude Include="$(GWS_PATH)\Include\GWS\wnd.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\wndOs.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\ModernStyle\modernSkin.h" />
+    <ClInclude Include="$(GWS_PATH)\Include\GWS\BorlandStyle\borlandSkin.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\ModernStyle\style.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\tabStrip.h" />
     <ClInclude Include="$(GWS_PATH)\Include\GWS\toolBar.h" />

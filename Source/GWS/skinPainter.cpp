@@ -33,6 +33,7 @@
 #include "GWS/skinPainter.h"
 #include "GWS/MotifStyle/motifPaint.h"
 #include "GWS/Win95Style/win95Paint.h"
+#include "GWS/BorlandStyle/borlandSkin.h"
 
 /*
  * skinPainter.cpp
@@ -48,6 +49,7 @@ const char* gwsSkinName(eGwsSkinKind kind)
     {
     case GWS_SKIN_MOTIF: return "motif";
     case GWS_SKIN_WIN95: return "win95";
+    case GWS_SKIN_BORLAND: return "borland";
     default:             return NULL;
     }
 }
@@ -91,6 +93,9 @@ void gwsSkinDefaults(eGwsSkinKind kind, cMotifPalette& palette, cMotifMetrics& m
     case GWS_SKIN_WIN95:
         win95SkinDefaults(palette, metrics);
         break;
+    case GWS_SKIN_BORLAND:
+        borlandSkinDefaults(palette, metrics);
+        break;
     default:
         break;
     }
@@ -104,6 +109,8 @@ cSkinPainter* gwsCreateSkinPainter(eGwsSkinKind kind)
         return new cMotifPainter();
     case GWS_SKIN_WIN95:
         return new cWin95Painter();
+    case GWS_SKIN_BORLAND:
+        return new cBorlandPainter();
     default:
         return NULL;
     }

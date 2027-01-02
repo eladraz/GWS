@@ -5,7 +5,7 @@
 GWS
 ===
 GWS is a small cross-platform C++ GUI toolkit: windows, buttons, edit boxes, list boxes, scroll bars, viewports,
-text and picture controls, drawn by a replaceable skin. Applications can choose Motif or ModernStyle.
+text and picture controls, drawn by a replaceable skin. Applications can choose Motif, ModernStyle or BorlandStyle.
 Applications derive from `cApplication` and never touch the native window system directly.
 
 GWS is built on two libraries of the same author, checked out next to it:
@@ -194,6 +194,18 @@ cMyApp theApp;
 ```
 
 See `Examples/Notepad` and `Examples/GWSTest` for complete programs.
+
+BorlandStyle
+------------
+Include `GWS/BorlandStyle/borlandSkin.h` and return a `cBorlandSkin` from
+`createSkin()` for the classic 16-color desktop palette. Legacy controls
+reuse Motif implementations. For image surfaces, use `skin.getPainter()`
+to draw flat buttons, menus, captions, scrollbars, fields and lists.
+The painter uses 16-pixel rows and 9-pixel scrollbar widths.
+
+The raster API also accepts the name `borland` and the identifier
+`GWS_SKIN_BORLAND` with `gwsSkinDefaults` and `gwsCreateSkinPainter`.
+The caller owns the painter returned by the factory.
 
 ModernStyle
 -----------
